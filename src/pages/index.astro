@@ -1,0 +1,21 @@
+---
+import HomeArticles from '../components/HomeArticles.astro'
+import WorkFolders from '../components/works/WorkFolders.astro'
+import { HOME_PAGE_SIZE } from '../consts'
+import Layout from '../layouts/Layout.astro'
+import { filterHomeArticles, getArticles } from '../utils/article'
+import { paginate } from '../utils/pagination'
+
+const homeArticles = filterHomeArticles(await getArticles())
+const page = paginate(homeArticles, 1, HOME_PAGE_SIZE)
+---
+
+<Layout>
+	<HomeArticles
+		articles={page.items}
+		currentPage={page.currentPage}
+		totalPages={page.totalPages}
+	>
+		<WorkFolders home />
+	</HomeArticles>
+</Layout>

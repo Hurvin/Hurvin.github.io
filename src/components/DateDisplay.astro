@@ -1,0 +1,15 @@
+---
+import { formatDisplayDate } from '../utils/date-display'
+
+interface Props {
+	date: string
+	mode?: 'list' | 'full'
+}
+
+const { date, mode = 'list' } = Astro.props
+const text = formatDisplayDate(date)
+---
+
+<time datetime={date} data-date={date} data-mode={mode} aria-label={text}>
+	<span class="date-primary">{text}</span>
+</time>

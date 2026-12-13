@@ -1,0 +1,180 @@
+---
+import interLatinWoff2 from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url'
+import Analytics from '@vercel/analytics/astro'
+import blogConfig from '../../blog.config'
+import Footer from '../components/Footer.astro'
+import Header from '../components/Header.astro'
+import RainbowBanner from '../components/RainbowBanner.astro'
+import SeoHead from '../components/seo/SeoHead.astro'
+import { assertAllowedImageSource } from '../utils/image'
+import '@fontsource-variable/inter'
+import '../styles/global.scss'
+
+interface Props {
+	title?: string | undefined
+	description?: string | undefined
+	image?: string | undefined
+	canonical?: string | undefined
+	noindex?: boolean | undefined
+	hideFooter?: boolean | undefined
+	type?: 'website' | 'article' | undefined
+	pubDate?: string | undefined
+	preconnectOrigins?: readonly string[] | undefined
+}
+
+const props = Astro.props
+const pageType =
+	props.type === 'article'
+		? 'article'
+		: Astro.url.pathname === '/search/'
+			? 'search'
+			: Astro.url.pathname === '/'
+				? 'home'
+				: 'website'
+const defaultTheme = blogConfig.theme.appearance.colorScheme
+const siteLogo =
+	'logo' in blogConfig && typeof blogConfig.logo === 'string'
+		? blogConfig.logo
+		: undefined
+for (const [label, source] of [
+	['favicon', blogConfig.favicon],
+	['logo', siteLogo],
+	['author.avatar', blogConfig.author.avatar],
+] as const)
+	if (source) assertAllowedImageSource(source, blogConfig.imageDomains, label)
+const reactRefreshPreamble = `
+import RefreshRuntime from '/@react-refresh'
+RefreshRuntime.injectIntoGlobalHook(window)
+window.$RefreshReg$ = () => {}
+window.$RefreshSig$ = () => type => type
+window.__vite_plugin_react_preamble_installed__ = true
+`
+---
+
+<!doctype html>
+<html
+	lang={blogConfig.language}
+	data-time-zone={blogConfig.timeZone}
+	data-default-theme={defaultTheme}
+	style={`--site-accent:${blogConfig.accentColor}`}
+>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="generator" content={Astro.generator} />
+		<link rel="icon" href={blogConfig.favicon} />
+		<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+		<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+		<link rel="manifest" href="/manifest.webmanifest" />
+		<meta name="theme-color" content={blogConfig.accentColor} />
+		{
+			props.preconnectOrigins?.map(origin => (
+				<link rel="preconnect" href={origin} />
+			))
+		}
+		<link
+			rel="preload"
+			as="font"
+			type="font/woff2"
+			crossorigin
+			href={interLatinWoff2}
+		/>
+		{
+			import.meta.env.DEV && (
+				<script type="module" is:inline set:html={reactRefreshPreamble} />
+			)
+		}
+		<script is:inline define:vars={{ defaultTheme }}>
+			;(() => {
+				const stored = localStorage.getItem('blog-theme')
+				const theme = ['light', 'dark', 'auto'].includes(stored)
+					? stored
+					: defaultTheme
+				const systemDark =
+					theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches
+				const dark = theme === 'dark' || systemDark
+				document.documentElement.classList.toggle('dark', dark)
+				document.documentElement.dataset.theme = theme
+			})()
+		</script>
+		<SeoHead {...props} />
+		{
+			blogConfig.theme.motion.viewTransition && (
+				<style is:inline set:html={'@view-transition { navigation: auto; }'} />
+			)
+		}
+		{
+			blogConfig.headScripts.map(script =>
+				'src' in script ? (
+					<script
+						is:inline
+						src={script.src}
+						async={script.async}
+						defer={script.defer}
+						type={script.type}
+						integrity={script.integrity}
+						crossorigin={script.crossorigin}
+					/>
+				) : (
+					<script is:inline type={script.type} set:html={script.content} />
+				),
+			)
+		}
+		{blogConfig.analytics?.vercel?.enabled && <Analytics />}
+		{
+			blogConfig.analytics?.umami?.enabled &&
+				blogConfig.analytics.umami.src &&
+				blogConfig.analytics.umami.websiteId && (
+					<script
+						is:inline
+						defer
+						src={blogConfig.analytics.umami.src}
+						data-website-id={blogConfig.analytics.umami.websiteId}
+					/>
+				)
+		}
+	</head>
+	<body
+		data-page-type={pageType}
+		style={`--config-corner-squircle:${blogConfig.theme.appearance.squircle}`}
+	>
+		<a class="skip-link page-top-action" href="#main-content">跳到正文</a>
+		<Header />
+		<RainbowBanner />
+		<main id="main-content">
+			<slot />
+		</main>
+		{pageType !== 'search' && !props.hideFooter && <Footer />}
+		<script>
+			import blogConfig from '../../blog.config'
+			import { initializeScrollReveal } from '../utils/scroll-reveal'
+			import { initializeSmoothScroll } from '../utils/smooth-scroll'
+
+			function enhancePage() {
+				initializeScrollReveal()
+				void initializeSmoothScroll(
+					blogConfig.theme.motion.smoothScroll.enabled &&
+						document.body.dataset.pageType !== 'search',
+				)
+			}
+			enhancePage()
+			document.addEventListener('astro:page-load', enhancePage)
+		</script>
+	</body>
+</html>
+
+<style>
+	.skip-link {
+		transform: translateX(-50%) translateY(-100%) scale(0.9);
+		opacity: 0;
+		transition:
+			transform 200ms ease-out,
+			box-shadow 200ms ease-out,
+			opacity 200ms ease-out;
+	}
+	.skip-link:focus {
+		transform: translateX(-50%) translateY(calc(-50% + 48px));
+		box-shadow: 0 8px 24px rgb(0 0 0 / 0.13);
+		opacity: 1;
+	}
+</style>

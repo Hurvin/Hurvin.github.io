@@ -1,0 +1,220 @@
+---
+/* Fayaz Ahmed's Card.astro (MIT). The same photo, note and source tile
+ * move from the miniature stack to the full-viewport carousel. */
+import type { WorkEntry } from '../../types/work'
+import { render } from 'astro:content'
+import { Github } from 'lucide-astro'
+import ArticleCover from '../ArticleCover.astro'
+
+interface Props {
+	work: WorkEntry
+}
+const { work } = Astro.props
+const { title, description, cover, repo_url, preview_url } = work.data
+const { Content } = await render(work)
+const shapes = [
+	{ kind: 'logo', w: 39, ratio: '1/1', top: 6 },
+	{ kind: 'photo', w: 50, ratio: '4/4.2', top: -1 },
+	{ kind: 'note', w: 41, ratio: '3/4', top: 4 },
+]
+---
+
+<article class="deck" data-folder-deck aria-hidden="true">
+	{
+		shapes.map(({ kind, w, ratio, top }) => (
+			<div
+				class="item"
+				data-folder-item
+				data-w={w}
+				data-kind={kind}
+				style={`--top:${top}%;--width:${w}%;--ratio:${ratio}`}
+			>
+				<div class="frame" inert>
+					{kind === 'photo' && (
+						<figure class="photo">
+							{cover ? (
+								<ArticleCover src={cover} alt="" />
+							) : (
+								<span class="initial">{title.slice(0, 1)}</span>
+							)}
+						</figure>
+					)}
+					{kind === 'note' && (
+						<div
+							class="note"
+							tabindex="0"
+							data-lenis-prevent
+							aria-label={`${title} 作品介绍`}
+						>
+							<h2>{title}</h2>
+							<p class="summary">{description}</p>
+							<div class="prose work-prose">
+								<Content />
+							</div>
+							<p class="sources">
+								<a href={repo_url} target="_blank" rel="noopener noreferrer">
+									项目仓库 ↗
+								</a>
+								{preview_url && (
+									<a
+										href={preview_url}
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										在线演示 ↗
+									</a>
+								)}
+							</p>
+						</div>
+					)}
+					{kind === 'logo' && (
+						<a
+							class="logo"
+							href={repo_url}
+							target="_blank"
+							rel="noopener noreferrer"
+							aria-label={`打开 ${title} 项目仓库`}
+						>
+							<Github aria-hidden="true" />
+						</a>
+					)}
+				</div>
+			</div>
+		))
+	}
+</article>
+
+<style>
+	.deck {
+		--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+	}
+	.item {
+		position: absolute;
+		top: var(--top);
+		left: 50%;
+		width: var(--width);
+		margin-left: calc(var(--width) / -2);
+		aspect-ratio: var(--ratio);
+		min-width: 0;
+	}
+	.frame {
+		container-type: inline-size;
+		height: 100%;
+		width: 100%;
+		--pad: 3cqw;
+		--radius: 9cqw;
+		--lift: 0 2px 4px rgb(0 0 0 / 0.06), 0 8px 16px rgb(0 0 0 / 0.12);
+	}
+	.photo,
+	.note,
+	.logo {
+		margin: 0;
+		height: 100%;
+		width: 100%;
+		overflow: hidden;
+		border-radius: var(--radius);
+		background: var(--color-background-secondary);
+		box-shadow: var(--lift);
+		transition: border-radius 450ms var(--ease-in-out);
+	}
+	.photo {
+		padding: var(--pad);
+	}
+	.photo :global(picture),
+	.photo :global(img),
+	.initial {
+		display: block;
+		height: 100%;
+		width: 100%;
+		object-fit: cover;
+		border-radius: calc(var(--radius) - var(--pad));
+		transition: border-radius 450ms var(--ease-in-out);
+	}
+	.initial {
+		display: grid;
+		place-items: center;
+		color: white;
+		font-size: 45cqw;
+		font-weight: 700;
+		background: linear-gradient(135deg, #9ed9ff, #2170de 50%, #5949ae);
+	}
+
+	/* Keep the physical cards intact during the entire flight. Only the
+	   corner radius and the centre note's scrolling change on stage. */
+	.is-scaled .frame {
+		--radius: 3.5cqw;
+		--lift: 0 1px 3px rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+	}
+	.is-scaled .item {
+		pointer-events: auto;
+		cursor: pointer;
+	}
+	.is-scaled .item[data-active] {
+		cursor: default;
+	}
+	.is-scaled .item:not([data-active]) .frame {
+		pointer-events: none;
+	}
+	.is-scaled .item[data-active] .note {
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: none;
+	}
+	.note {
+		padding: 8cqw;
+		overflow-wrap: anywhere;
+		color: var(--stage-title, var(--color-text-primary));
+	}
+	.note h2 {
+		margin: 0;
+		font-size: 7.5cqw;
+		font-weight: 600;
+		line-height: 1.35;
+	}
+	.summary,
+	.sources,
+	.note .prose {
+		--page-gutter: 0px;
+		margin: 4cqw 0 0;
+		font-size: 4.2cqw;
+		line-height: 1.7;
+		color: var(--stage-body, var(--color-text-secondary));
+	}
+	.prose :global(*) {
+		font-size: inherit;
+	}
+	.prose > :global(*) {
+		margin-block: 4cqw 0;
+	}
+	.prose :global(img) {
+		max-width: 100%;
+	}
+	.prose :global(.heading-anchor) {
+		display: none;
+	}
+	.sources {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4cqw;
+	}
+	.logo {
+		display: grid;
+		place-items: center;
+		background: linear-gradient(150deg, #424457, #181b25);
+		color: white;
+		border-radius: 21cqw;
+	}
+	.logo :global(svg) {
+		width: 52%;
+		height: 52%;
+		stroke-width: 1.6;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.frame * {
+			transition: none !important;
+		}
+	}
+</style>

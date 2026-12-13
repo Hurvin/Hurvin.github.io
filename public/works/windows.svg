@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 640" width="1440" height="640" fill="none">
+  <defs>
+    <linearGradient id="sky" x2=".9" y2=".85"><stop stop-color="#20155e"/><stop offset=".42" stop-color="#6c53f5"/><stop offset=".77" stop-color="#b397fc"/><stop offset="1" stop-color="#edc0e9"/></linearGradient>
+    <linearGradient id="veil" x2=".7" y2="1"><stop stop-color="#f0d3ff"/><stop offset=".54" stop-color="#bfaeff" stop-opacity=".33"/><stop offset="1" stop-color="#8c80ff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="glass" x2=".45" y2="1"><stop stop-color="white" stop-opacity=".95"/><stop offset=".28" stop-color="#e6e2ff" stop-opacity=".7"/><stop offset="1" stop-color="#baafff" stop-opacity=".38"/></linearGradient>
+    <linearGradient id="purple" x2=".85" y2="1"><stop stop-color="#907bff"/><stop offset="1" stop-color="#4530b2"/></linearGradient>
+    <filter id="shadow" x="-.45" y="-.5" width="2" height="2.2"><feDropShadow dx="10" dy="26" stdDeviation="24" flood-color="#241579" flood-opacity=".34"/></filter>
+    <g id="win">
+      <rect x="-207" y="-143" width="414" height="286" rx="26" fill="url(#glass)" stroke="#fff" stroke-width="2.7"/>
+      <path d="M-206-89H206" stroke="#fff" stroke-width="2" opacity=".82"/>
+      <g fill="#fff"><circle cx="-175" cy="-115" r="6"/><circle cx="-155" cy="-115" r="6"/><circle cx="-135" cy="-115" r="6"/></g>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1440v640H0z"/>
+  <path d="M0 510C300 480 185 6 798 0H0Z" fill="url(#veil)" opacity=".54"/>
+  <path d="M-50 682C575 642 397-80 1288-58" stroke="url(#veil)" stroke-width="138" opacity=".57"/>
+  <path d="M330 681C944 565 774 71 1528-5V675Z" fill="url(#veil)" opacity=".9"/>
+  <path d="M485 678C1081 569 1023 213 1510 168V694Z" fill="url(#veil)" opacity=".68"/>
+  <g filter="url(#shadow)">
+    <use href="#win" transform="translate(597 254) rotate(-15)"/>
+    <rect x="-207" y="-143" width="414" height="286" rx="26" fill="url(#purple)" transform="translate(702 315) rotate(-6)" stroke="#d7d2ff" stroke-width="3"/>
+    <g transform="translate(808 366) rotate(8)">
+      <use href="#win"/>
+      <rect x="-184" y="-70" width="109" height="192" rx="12" fill="#fff" opacity=".52"/>
+      <path d="M-164-46h65m-65 22h39m-39 22h53" stroke="#8276c8" stroke-width="7" stroke-linecap="round" opacity=".66"/>
+      <rect x="-58" y="-70" width="244" height="192" rx="12" fill="url(#purple)"/>
+      <g stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M42-6v64M10 26h64"/><rect x="3" y="-13" width="119" height="80" rx="11" stroke-width="6" opacity=".9"/><path d="M88-9v72" stroke-width="6" opacity=".9"/></g>
+    </g>
+  </g>
+</svg>

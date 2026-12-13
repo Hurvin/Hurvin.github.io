@@ -1,0 +1,132 @@
+@mixin radii($squircle: false) {
+	@if $squircle {
+		--radius-tiny: 10px;
+		--radius-small: 20px;
+		--radius-medium: 30px;
+		--radius-large: 40px;
+		--radius-full: 999px;
+	} @else {
+		--radius-tiny: 4px;
+		--radius-small: 8px;
+		--radius-medium: 12px;
+		--radius-large: 16px;
+		--radius-full: 999px;
+	}
+	/* Derived aliases must live in this mixin, not on :root: custom
+	   properties resolve var() at the declaring element, so the squircle
+	   branch has to redeclare them there for var(--radius-card) etc. to
+	   pick up the squircle values. */
+	--radius-card: var(--radius-large);
+}
+
+@mixin global {
+	color-scheme: light;
+	--filter-blur: blur(32px);
+	@include radii;
+	--font-sans-serif:
+		InterVariable, 'Inter Variable', Inter, sans-serif, system-ui;
+	--font-sans-serif-feature-settings: 'liga' 1, 'calt' 1;
+	--page-max: 980px;
+	--article-max: 800px;
+	--page-gutter: 16px;
+	--header-height: 48px;
+	--font-size-base: 16px;
+	/* Neutral size tokens for non-heading text; headline tokens (--text-h*)
+	   stay reserved for actual titles. */
+	--font-size-label: 12px;
+	--font-size-small: 14px;
+	--font-size-large: 20px;
+	--font-size-lead: 22px;
+	--line-height-body: normal;
+	--text-h6: 14px;
+	--text-h5: 16px;
+	--text-h4: 20px;
+	--text-h3: 26px;
+	--text-h2: 30px;
+	--text-h1: 36px;
+	--text-article-title: 48px;
+	--text-article-body: 19px;
+	--text-section-title: 32px;
+	--text-card-title: 24px;
+	--text-card-description: 17px;
+	--text-section-line-height: 1.125;
+	--ease-standard: cubic-bezier(0.86, 0, 0.07, 1);
+	--font-sans: var(--font-sans-serif);
+	--color-background: var(--color-background-primary);
+	--color-foreground: var(--color-text-primary);
+	--color-muted: var(--color-text-secondary);
+	--color-border: var(--color-border-primary);
+	--color-accent: var(--color-text-accent);
+}
+
+@mixin light-colors {
+	--color-background-underlying: #ffffff;
+	--color-background-primary: #fbfbfd;
+	--color-background-primary-hover: #ffffff;
+	--color-background-primary-active: #fdfdfd;
+	--color-background-primary-translucent: #fbfbfd33;
+	--color-background-secondary: #ffffff;
+	--color-background-secondary-hover: #f7f7f7;
+	--color-background-secondary-translucent: #ffffffcc;
+	--color-background-accent: var(--site-accent, #0071e3);
+	--color-background-accent-hover: rgb(
+		from var(--site-accent, #0071e3) r calc(g + 6) calc(b + 10)
+	);
+	--color-background-accent-active: rgb(
+		from var(--site-accent, #0071e3) r calc(g - 3) calc(b - 8)
+	);
+	--color-background-accent-contrast: #ffffff;
+	--color-background-accent-lite: #e4efff;
+	--color-background-warning: #fcf0d5;
+	--color-background-success: #d7ecdb;
+	--color-text-primary: #333333;
+	--color-text-primary-hover: #000000;
+	--color-text-primary-active: #666666;
+	--color-text-secondary: #666666;
+	--color-text-secondary-hover: #333333;
+	--color-text-tertiary: #808080;
+	--color-text-accent: color-mix(
+		in srgb,
+		var(--site-accent, #0071e3) 90%,
+		black
+	);
+	--color-text-warning: #f9ba00;
+	--color-text-success: #33b04e;
+	--color-border-primary: #88888822;
+	--color-border-secondary: #e6e6e6;
+}
+
+@mixin dark-colors {
+	color-scheme: dark;
+	--color-background-underlying: #000000;
+	--color-background-primary: #101010;
+	--color-background-primary-hover: #181818;
+	--color-background-primary-active: #141414;
+	--color-background-primary-translucent: #10101033;
+	--color-background-secondary: #181818;
+	--color-background-secondary-hover: #202020;
+	--color-background-secondary-translucent: #00000080;
+	--color-background-accent-hover: rgb(
+		from var(--site-accent, #0071e3) r calc(g + 6) calc(b + 10)
+	);
+	--color-background-accent-active: rgb(
+		from var(--site-accent, #0071e3) r calc(g - 3) calc(b - 8)
+	);
+	--color-background-accent-contrast: #ffffff;
+	--color-background-accent-lite: #233140;
+	--color-background-warning: #403415;
+	--color-background-success: #1a311d;
+	--color-text-primary: #dddddd;
+	--color-text-primary-hover: #ffffff;
+	--color-text-primary-active: #999999;
+	--color-text-secondary: #999999;
+	--color-text-secondary-hover: #cccccc;
+	--color-text-tertiary: #808080;
+	--color-text-accent: rgb(
+		from var(--site-accent, #0071e3) calc(r + 105) calc(g + 72) calc(b + 28)
+	);
+	--color-text-warning: #fec00b;
+	--color-text-success: #33b04e;
+	--color-border-primary: #88888844;
+	--color-border-secondary: #1a1a1a;
+}
