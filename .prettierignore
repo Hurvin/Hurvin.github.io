@@ -4,7 +4,7 @@
 dist/
 node_modules/
 content/**/*.md
-public/feed.xsl
+src/inactive-pages/feed.xsl
 pnpm-lock.yaml
 
 .studio/

@@ -15,6 +15,10 @@ export function initializeFolders() {
 	const overlay = dialog
 	const kind = overlay.dataset.folderStage!
 	const media = kind !== 'work'
+	const notice = media
+		? null
+		: document.querySelector<HTMLElement>('[data-work-notice]')
+	let noticeTimer: number | undefined
 	const unitLabel =
 		kind === 'album' ? '张照片' : kind === 'playlist' ? '首歌' : '项'
 	const playlistLink = overlay.querySelector<HTMLAnchorElement>(
@@ -404,6 +408,19 @@ export function initializeFolders() {
 	function openStage(slug: string, push: boolean) {
 		const c = controllers.get(slug)
 		if (!c || stage) return
+		// Keep the hover fan active, but intercept clicks, keyboard and saved URLs
+		// before moving the cards, locking scroll or creating a history entry.
+		if (notice) {
+			const text = notice.querySelector('span')!
+			text.textContent = notice.dataset.workNotice ?? ''
+			notice.toggleAttribute('data-visible', true)
+			clearTimeout(noticeTimer)
+			noticeTimer = window.setTimeout(() => {
+				notice.removeAttribute('data-visible')
+				text.textContent = ''
+			}, 2600)
+			return
+		}
 		// Start at the front cover. The note and source follow it on the rail.
 		const cover = Math.max(
 			0,

@@ -2,16 +2,13 @@
 import type { NavEntry, NavGroup } from '../types/nav'
 import { ExternalLink, Search } from 'lucide-astro'
 import blogConfig from '../../blog.config'
+import Signature from '../assets/hurvin-signature.svg'
 import { nav } from '../consts'
 import { getFlaggedExternalLinkProps } from '../utils/link'
 import SearchLauncher from './SearchLauncher.astro'
 
 const blurLayers = [1, 2, 3, 4, 5, 6]
 const brandName = blogConfig.brand ?? blogConfig.title
-const siteLogo =
-	'logo' in blogConfig && typeof blogConfig.logo === 'string'
-		? blogConfig.logo
-		: undefined
 const isNavGroup = (entry: NavEntry): entry is NavGroup => 'items' in entry
 const currentPage = (url: string) =>
 	Astro.url.pathname === url ? 'page' : undefined
@@ -35,8 +32,7 @@ const currentPage = (url: string) =>
 >
 	<div class="page-shell header-inner">
 		<a class="brand" href="/" aria-label={`${brandName} 首页`} data-brand-home>
-			{siteLogo && <img src={siteLogo} alt="" width="28" height="28" />}
-			<span>{brandName}</span>
+			<Signature aria-hidden="true" focusable="false" />
 		</a>
 
 		<nav class="desktop-nav" aria-label="主导航">
@@ -276,16 +272,6 @@ const currentPage = (url: string) =>
 		if (menu) menu.inert = !open
 		if (!open) closeAllMobileGroups()
 	}
-	function updateBrandLabel() {
-		const brand = document.querySelector<HTMLAnchorElement>('[data-brand-home]')
-		if (brand)
-			brand.setAttribute(
-				'aria-label',
-				`${brand.textContent?.trim() ?? ''} 首页`,
-			)
-	}
-	updateBrandLabel()
-	document.addEventListener('astro:page-load', updateBrandLabel)
 	window.addEventListener('resize', () => {
 		if (isMenuOpen()) {
 			if (isMobileLayout()) measureOpenHeight()
@@ -427,14 +413,23 @@ const currentPage = (url: string) =>
 		gap: 0.65rem;
 		font-size: var(--font-size-large);
 		font-weight: 500;
-		color: var(--color-text-primary);
+		color: #000;
 		text-decoration: none;
 		transition:
 			transform 200ms,
 			opacity 200ms;
 	}
-	.brand img {
-		border-radius: 0.35rem;
+	.brand :global(svg) {
+		display: block;
+		width: 96px;
+		stroke: currentColor;
+		stroke-linejoin: round;
+		stroke-width: 4;
+		max-width: 100%;
+		height: auto;
+	}
+	:global(.dark) .brand {
+		color: #fff;
 	}
 	.desktop-nav {
 		display: flex;
@@ -574,7 +569,7 @@ const currentPage = (url: string) =>
 			display: none;
 		}
 		.brand {
-			pointer-events: none;
+			width: 84px;
 			transition-delay: 350ms;
 		}
 		.mobile-toggle {
@@ -736,6 +731,7 @@ const currentPage = (url: string) =>
 			overscroll-behavior: contain;
 		}
 		:global(.menu-open) .brand {
+			pointer-events: none;
 			transform: translateY(8px);
 			opacity: 0;
 			transition-delay: 0s;

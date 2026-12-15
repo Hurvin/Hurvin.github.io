@@ -431,6 +431,27 @@ i {
 	font-size: 13px;
 	cursor: pointer;
 }
+.switch.project-lock {
+	gap: 11px;
+	margin: 0 0 18px;
+	padding: 12px;
+	background: var(--panel);
+	border: 1px solid var(--edge);
+	border-radius: 14px;
+}
+.project-lock span {
+	flex: 1;
+	font-size: 14px;
+	font-weight: 500;
+	color: var(--fg);
+}
+.project-lock small {
+	display: block;
+	font-weight: 400;
+	font-size: 12px;
+	margin-top: 2px;
+	color: var(--muted);
+}
 .switch input {
 	cursor: pointer;
 	appearance: none;

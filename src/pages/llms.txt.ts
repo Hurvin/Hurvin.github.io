@@ -30,19 +30,17 @@ export const GET: APIRoute = async () => {
 		...(copyright.license
 			? [`- Article license: ${copyright.license} ${copyright.url}`.trim()]
 			: []),
-		`- Atom feed: ${absoluteUrl('/atom.xml', siteOrigin)}`,
-		`- RSS feed: ${absoluteUrl('/rss.xml', siteOrigin)}`,
 		`- Sitemap: ${absoluteUrl('/sitemap-index.xml', siteOrigin)}`,
 		`- Full content: ${absoluteUrl('/llms-full.txt', siteOrigin)}`,
 		'',
 		'## Pages',
 		'',
-		`- [Archives](${absoluteUrl('/archives/', siteOrigin)}): 全部文章的时间线归档`,
-		`- [Categories](${absoluteUrl('/categories/', siteOrigin)}): 分类索引`,
-		`- [Tags](${absoluteUrl('/tags/', siteOrigin)}): 标签索引`,
 		`- [About](${absoluteUrl('/about/', siteOrigin)}): 关于站点与作者`,
 		`- [Works](${absoluteUrl('/works/', siteOrigin)}): 项目作品集`,
-		`- [Friends](${absoluteUrl('/friends/', siteOrigin)}): 友情链接`,
+		`- [Photography](${absoluteUrl('/photography/', siteOrigin)}): 摄影`,
+		`- [Music](${absoluteUrl('/music/', siteOrigin)}): 音乐`,
+		`- [Events](${absoluteUrl('/events/', siteOrigin)}): 活动`,
+		`- [Ask](${absoluteUrl('/ask/', siteOrigin)}): 提问箱`,
 		// 无文章时省略空的 Posts 分节
 		...(postLines.length > 0 ? ['', '## Posts', '', ...postLines] : []),
 	].join('\n')

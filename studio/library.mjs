@@ -49,6 +49,19 @@ export function local(path) {
 	}
 	return rel
 }
+export const projectSettings = 'content/works/settings.json'
+export function projectLock({ locked }) {
+	const file = local(projectSettings)
+	if (locked === undefined)
+		return { locked: JSON.parse(readFileSync(file, 'utf8')).locked !== false }
+	ensure(typeof locked === 'boolean', '项目锁定状态无效')
+	const tmp = local(`.studio/${randomUUID()}.json`)
+	writeFileSync(tmp, `${JSON.stringify({ locked }, null, '\t')}\n`, {
+		flag: 'wx',
+	})
+	renameSync(tmp, file)
+	return { locked }
+}
 export function pathOf(type, id) {
 	ensure(
 		Object.hasOwn(types, type) &&

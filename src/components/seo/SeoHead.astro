@@ -68,17 +68,6 @@ const structuredData =
 				url: siteOrigin,
 				inLanguage: blogConfig.language,
 				author: { '@type': 'Person', name: blogConfig.author.name },
-				// Sitelinks searchbox：/search/ 页面读取 ?q= 查询参数
-				...(blogConfig.theme.search.enabled && {
-					potentialAction: {
-						'@type': 'SearchAction',
-						target: {
-							'@type': 'EntryPoint',
-							urlTemplate: `${siteOrigin}/search/?q={search_term_string}`,
-						},
-						'query-input': 'required name=search_term_string',
-					},
-				}),
 			}
 ---
 
@@ -117,18 +106,6 @@ const structuredData =
 		<meta property="article:published_time" content={pubDate} />
 	)
 }
-<link
-	rel="alternate"
-	type="application/atom+xml"
-	title={`${blogConfig.title} Atom`}
-	href="/atom.xml"
-/>
-<link
-	rel="alternate"
-	type="application/rss+xml"
-	title={`${blogConfig.title} RSS`}
-	href="/rss.xml"
-/>
 <link rel="sitemap" href="/sitemap-index.xml" />
 {
 	markdownUrl && (

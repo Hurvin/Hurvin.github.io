@@ -1,5 +1,6 @@
 ---
-import { ArrowUpRight } from 'lucide-astro'
+import { ArrowUpRight, LockKeyhole } from 'lucide-astro'
+import settings from '../../../content/works/settings.json'
 import { getWorks } from '../../utils/work'
 import Card from './Card.astro'
 import Folder from './Folder.astro'
@@ -10,6 +11,8 @@ interface Props {
 }
 const { home = false } = Astro.props
 const works = await getWorks()
+const locked = settings.locked !== false
+const message = '此部分还在建设中'
 ---
 
 <FolderGallery kind="work" title="项目" home={home} empty={!works.length}>
@@ -30,6 +33,7 @@ const works = await getWorks()
 				title={work.data.title}
 				subtitle={work.data.category}
 				label="作品"
+				locked={locked}
 			>
 				<Card work={work} />
 			</Folder>
@@ -38,15 +42,74 @@ const works = await getWorks()
 	<p slot="empty" class="muted">还没有公开的作品。</p>
 	<Fragment slot="fallback">
 		{
-			works.map(({ data }) => (
-				<p>
-					<a href={data.repo_url}>{data.title}</a> · {data.description}
-				</p>
-			))
+			locked ? (
+				<p>{message}</p>
+			) : (
+				works.map(({ data }) => (
+					<p>
+						<a href={data.repo_url}>{data.title}</a> · {data.description}
+					</p>
+				))
+			)
 		}
 	</Fragment>
 </FolderGallery>
+{
+	locked && (
+		<div
+			class="work-notice"
+			role="status"
+			aria-live="polite"
+			aria-atomic="true"
+			data-work-notice={message}
+		>
+			<LockKeyhole size={16} aria-hidden="true" />
+			<span />
+		</div>
+	)
+}
 <style>
+	.work-notice {
+		position: fixed;
+		left: 50%;
+		bottom: calc(36px + env(safe-area-inset-bottom));
+		z-index: 100;
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		padding: 12px 20px;
+		white-space: nowrap;
+		color: var(--color-text-primary);
+		font-size: 14px;
+		font-weight: 500;
+		border: 1px solid var(--color-border-primary);
+		border-radius: 999px;
+		background: color-mix(
+			in srgb,
+			var(--color-background-primary) 83%,
+			transparent
+		);
+		backdrop-filter: blur(18px) saturate(160%);
+		box-shadow:
+			0 5px 24px #0002,
+			inset 0 1px 0 #fff3;
+		pointer-events: none;
+		opacity: 0;
+		transform: translate(-50%, 8px);
+		transition:
+			opacity 180ms,
+			transform 220ms;
+	}
+	.work-notice[data-visible] {
+		opacity: 1;
+		transform: translate(-50%, 0);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.work-notice {
+			transition: none;
+		}
+	}
+
 	.folder-heading {
 		display: flex;
 		justify-content: space-between;

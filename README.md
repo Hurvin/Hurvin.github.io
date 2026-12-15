@@ -2,6 +2,12 @@
 
 Hurvin 的 Astro 个人主页，采用 Cupertino 宽版布局和 Fayaz 的透明文件夹组件。上游版本和许可见 [来源说明](./THIRD_PARTY_NOTICES.md)。
 
+## 项目开放状态
+
+在 Hurvin Studio 的「项目」列表上方切换「锁定项目文件夹」。开关自动保存到 `content/works/settings.json`。点击「预览」检查效果，点击「发布」并确认后同步到正式站。首页和项目页共用此设置。锁定后仍显示原来的封面和悬停动画，点击文件夹时显示建设提示。此设置只控制浏览交互，公开仓库和页面中的预览内容仍可见，未公开的项目请保持草稿状态。
+
+左上角的签名来自 `src/assets/hurvin-signature.svg`，随亮暗主题自动换色。暂时不用的文章归档、分类、标签、友链、搜索和订阅路由保存在 `src/inactive-pages/`，不参与构建。
+
 ## Hurvin Studio
 
 Mac 上双击 [Hurvin Studio.command](./studio/Hurvin%20Studio.command)，或在网站目录运行 `pnpm studio`。初次安装依赖请先用 Node.js 24 执行 `pnpm install --frozen-lockfile`。浏览器打开 [本地后台](http://127.0.0.1:4322/)，使用期间保留终端窗口，按 Control+C 退出。后台和预览仅监听本机，管理界面不进入网站的 `dist/`。
@@ -35,7 +41,7 @@ pnpm run preview --host 127.0.0.1 --port 4321
 
 打开 [首页](http://127.0.0.1:4321/) 或 [作品页](http://127.0.0.1:4321/works/)。预览服务读取构建后的 `dist/`。修改内容后重新构建即可。需要热更新时，先用 `pnpm exec astro preview stop` 停止预览，再运行 `pnpm run dev --host 127.0.0.1 --port 4321`。
 
-构建默认使用 `https://hurvin.me` 生成规范链接、站点地图和订阅链接。本地如需覆盖，可运行 `BLOG_SITE_URL=http://127.0.0.1:4321 pnpm run build`。统计和评论均未启用。
+构建默认使用 `https://hurvin.me` 生成规范链接和站点地图。本地如需覆盖，可运行 `BLOG_SITE_URL=http://127.0.0.1:4321 pnpm run build`。统计和评论均未启用。
 
 ## 部署
 

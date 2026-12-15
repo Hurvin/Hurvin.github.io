@@ -8,10 +8,11 @@ interface Props {
 	title: string
 	subtitle: string
 	label: string
+	locked?: boolean
 	shareUrl?: string | undefined
 }
 
-const { id, title, subtitle, label, shareUrl } = Astro.props
+const { id, title, subtitle, label, shareUrl, locked = false } = Astro.props
 // SVG fragment URLs decode % escapes, including the slash in nested album IDs.
 const fillId = `folder-${encodeURIComponent(id).replaceAll('%', ':')}`
 const back = `M0,26 A26,26 0 0 1 26,0 L154,0 A26,26 0 0 1 180,26
@@ -42,8 +43,10 @@ const back = `M0,26 A26,26 0 0 1 26,0 L154,0 A26,26 0 0 1 180,26
 		<button
 			type="button"
 			data-folder-trigger
-			aria-haspopup="dialog"
-			aria-label={`打开${label}「${title}」`}
+			aria-haspopup={locked ? undefined : 'dialog'}
+			aria-label={locked
+				? `${label}「${title}」，建设中`
+				: `打开${label}「${title}」`}
 		>
 			<span class="flap" data-folder-flap>
 				<span class="label">

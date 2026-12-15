@@ -8,7 +8,15 @@ import { build } from 'vite'
 import { maxBody, parseBody } from '../box/media.mjs'
 import { lookup } from './import.mjs'
 import { inbox, previewQuestion } from './inbox.mjs'
-import { ensure, library, local, picture, save, upload } from './library.mjs'
+import {
+	ensure,
+	library,
+	local,
+	picture,
+	projectLock,
+	save,
+	upload,
+} from './library.mjs'
 import { buildSite, deployment, publish, snapshot } from './release.mjs'
 
 const host = '127.0.0.1'
@@ -118,6 +126,8 @@ async function action(path, input) {
 	switch (path) {
 		case '/api/inbox':
 			return inbox(input)
+		case '/api/project-lock':
+			return projectLock(input)
 		case '/api/library':
 			return library()
 		case '/api/save':

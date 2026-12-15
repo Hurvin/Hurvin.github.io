@@ -57,8 +57,7 @@ export default {
 	// Brand and visual assets / 品牌与视觉资源
 	// ============================================================
 
-	// 导航栏 logo 图（src/components/Header.astro）；缺省只显示文字品牌
-	// logo: '/favicon.svg',
+	// 导航栏签名使用 src/assets/hurvin-signature.svg。
 	// 站点图标（页头 favicon 链接）
 	favicon: '/favicon.svg',
 	// 站点主色：<html --site-accent>、manifest theme_color、OG 分享图
@@ -167,7 +166,7 @@ export default {
 
 		// Search / 搜索（Header/Footer 入口、search 页面与 JSON-LD SearchAction）
 		search: {
-			enabled: true, // Show search / 启用搜索
+			enabled: false, // Show search / 启用搜索
 			trigger: 'debounce', // Debounce or submit / 延迟或提交搜索
 			delayMs: 350, // Debounce delay (ms) / 延迟毫秒数
 		},

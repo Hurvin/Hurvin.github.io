@@ -22,6 +22,7 @@ import {
 	pathOf,
 	picture,
 	pictures,
+	projectSettings,
 } from './library.mjs'
 
 const exec = promisify(execFile)
@@ -41,6 +42,7 @@ const repository = 'Hurvin/Hurvin.github.io'
 const branch = 'refs/heads/main'
 const pending = '.studio/pending'
 const baseFiles = new Set([
+	projectSettings,
 	'studio/Hurvin Studio.command',
 	'src/pages/ask.astro',
 	'box/config.mjs',

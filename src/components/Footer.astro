@@ -162,13 +162,8 @@ const visibleFooterNav = getVisibleFooterNav(
 		color: var(--color-background-accent-contrast);
 	}
 	@media (max-width: 600px) {
-		.footer-grid {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-	}
-	@media (max-width: 400px) {
-		.footer-grid {
-			grid-template-columns: 1fr;
+		.footer-grid a {
+			line-height: 2;
 		}
 	}
 </style>

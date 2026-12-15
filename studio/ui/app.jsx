@@ -19,6 +19,8 @@ import {
 	Images,
 	Link2,
 	LoaderCircle,
+	LockKeyhole,
+	LockKeyholeOpen,
 	Mail,
 	Music2,
 	Plus,
@@ -678,6 +680,17 @@ function Status({ sha }) {
 }
 function App() {
 	const [docs, setDocs] = useState([])
+	const [locked, setLocked] = useState(true)
+	const changeLock = value =>
+		run('正在保存设置', async () => {
+			const result = await api('project-lock', { locked: value })
+			setLocked(result.locked)
+			notify(
+				result.locked
+					? '已锁定全部项目，发布后生效'
+					: '已解锁全部项目，发布后生效',
+			)
+		})
 	const [type, setType] = useState('works')
 	const [entry, setEntry] = useState(null)
 	const [query, setQuery] = useState('')
@@ -726,9 +739,10 @@ function App() {
 		return data
 	}
 	useEffect(() => {
-		run('正在读取内容', async () =>
-			setEntry(rows(await refresh(), 'works')[0] || null),
-		)
+		run('正在读取内容', async () => {
+			setLocked((await api('project-lock')).locked)
+			setEntry(rows(await refresh(), 'works')[0] || null)
+		})
 	}, [])
 	useEffect(() => {
 		const warn = e => {
@@ -784,9 +798,10 @@ function App() {
 		run('正在构建预览', async () => {
 			const item = await save()
 			await api('preview', { type, id: item?.id })
-			const fragment = item
-				? `#${prefix ? `${prefix}=` : ''}${encodeURIComponent(item.id)}`
-				: ''
+			const fragment =
+				item && !(type === 'works' && locked)
+					? `#${prefix ? `${prefix}=` : ''}${encodeURIComponent(item.id)}`
+					: ''
 			const url = `http://127.0.0.1:4323/${path}/${fragment}`
 			setModal({ preview: url, draft: item?.data.draft, demo: item?.demo })
 		})
@@ -855,6 +870,24 @@ function App() {
 									新建{noun}
 								</button>
 							</div>
+							{type === 'works' && (
+								<label className="switch project-lock">
+									{locked ? <LockKeyhole /> : <LockKeyholeOpen />}
+									<span>
+										锁定项目文件夹
+										<small>
+											{locked ? '点击时提示建设中' : '访客可打开项目详情'}
+										</small>
+									</span>
+									<input
+										type="checkbox"
+										role="switch"
+										aria-label="锁定项目文件夹"
+										checked={locked}
+										onChange={event => changeLock(event.target.checked)}
+									/>
+								</label>
+							)}
 							<SearchBox
 								placeholder={`搜索${noun}`}
 								value={query}

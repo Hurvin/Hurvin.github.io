@@ -33,13 +33,8 @@ const pageType =
 				? 'home'
 				: 'website'
 const defaultTheme = blogConfig.theme.appearance.colorScheme
-const siteLogo =
-	'logo' in blogConfig && typeof blogConfig.logo === 'string'
-		? blogConfig.logo
-		: undefined
 for (const [label, source] of [
 	['favicon', blogConfig.favicon],
-	['logo', siteLogo],
 	['author.avatar', blogConfig.author.avatar],
 ] as const)
 	if (source) assertAllowedImageSource(source, blogConfig.imageDomains, label)
