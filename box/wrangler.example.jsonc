@@ -3,8 +3,9 @@
 	"main": "worker.mjs",
 	"compatibility_date": "2026-01-01",
 	"workers_dev": true,
+	"preview_urls": false,
 	"observability": { "enabled": false },
-	"r2_buckets": [{ "binding": "MEDIA", "bucket_name": "hurvin-inbox-media" }],
+	"kv_namespaces": [{ "binding": "MEDIA_KV", "id": "REPLACE_WITH_KV_ID" }],
 	"d1_databases": [
 		{
 			"binding": "DB",

@@ -12,6 +12,19 @@ function authorized(request, env) {
 		mismatch |= expected.charCodeAt(i) ^ value.charCodeAt(i + 7)
 	return mismatch === 0
 }
+// KV returns text by default. Read ciphertext as bytes, as with the local store.
+function mediaStore(env) {
+	const kv = env.MEDIA_KV
+	if (!kv) return env.MEDIA
+	return {
+		put: (id, bytes) => kv.put(id, bytes.buffer),
+		delete: id => kv.delete(id),
+		async get(id) {
+			const bytes = await kv.get(id, 'arrayBuffer')
+			return bytes ? { arrayBuffer: () => bytes } : null
+		},
+	}
+}
 export default {
 	async fetch(request, env) {
 		const origin = request.headers.get('Origin')
@@ -59,16 +72,17 @@ export default {
 				chunks.push(value)
 			}
 			const { input, files } = await parseBody(op, type, new Blob(chunks))
+			const media = mediaStore(env)
 			const result =
 				op === 'owner'
-					? await owner(env.DB, env.DATA_KEY, input, env.MEDIA)
+					? await owner(env.DB, env.DATA_KEY, input, media)
 					: await visitor(
 							env.DB,
 							env.DATA_KEY,
 							request.headers.get('CF-Connecting-IP') || 'unknown',
 							op,
 							input,
-							env.MEDIA,
+							media,
 							files,
 						)
 			if (result.body instanceof Blob)

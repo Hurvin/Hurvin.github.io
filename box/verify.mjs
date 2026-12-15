@@ -9,9 +9,15 @@ function fixture() {
 	const db = new DatabaseSync(':memory:')
 	const objects = new Map()
 	const env = {
-		MEDIA: {
-			put: (id, data) => objects.set(id, new Blob([data])),
-			get: id => objects.get(id),
+		MEDIA_KV: {
+			put: (id, data) => {
+				assert(data instanceof ArrayBuffer)
+				objects.set(id, new Blob([data]))
+			},
+			get: (id, type) => {
+				assert.equal(type, 'arrayBuffer')
+				return objects.get(id)?.arrayBuffer()
+			},
 			delete: id => objects.delete(id),
 		},
 		DB: connect(db),

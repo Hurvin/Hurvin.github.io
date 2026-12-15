@@ -12,18 +12,18 @@
 
 ## 线上启用
 
-GitHub Pages 负责静态页面。线上收件、查询、回复和删除由单独的 Cloudflare Worker 和 D1 处理，附件保存在私有 R2 存储桶中，无需更改网站域名或 DNS。未配置线上地址时网站禁用提交和查询。以下操作会创建或更新云端资源，仅在准备上线时执行。
+GitHub Pages 负责静态页面。线上收件、查询、回复和删除由单独的 Cloudflare Worker 和 D1 处理，附件加密后保存在私有 Workers KV 命名空间中，无需更改网站域名或 DNS。未配置线上地址时网站禁用提交和查询。以下操作会创建或更新云端资源，仅在准备上线时执行。
 
-1. 在 `box/` 中登录自己的 Cloudflare 账户，创建 D1 数据库和私有 R2 存储桶，不要为存储桶启用公开访问。若已创建，请直接使用已有数据库，不要覆盖原配置。
+1. 在 `box/` 中登录自己的 Cloudflare 账户，创建 D1 数据库和独立的 Workers KV 命名空间。若已创建，请直接使用已有数据库，不要覆盖原配置。
 
 ```sh
 npx wrangler login
 npx wrangler d1 create hurvin-inbox
-npx wrangler r2 bucket create hurvin-inbox-media
+npx wrangler kv namespace create hurvin-inbox-media
 cp -n wrangler.example.jsonc wrangler.jsonc
 ```
 
-2. 将返回的数据库 ID 填入本机 `wrangler.jsonc` 的 `database_id`，保留数据库绑定名 `DB` 和 R2 绑定名 `MEDIA`。运行以下命令创建数据表和部署 Worker。
+2. 将返回的数据库 ID 填入本机 `wrangler.jsonc` 的 `database_id`，将 KV 命名空间的 ID 填入 `kv_namespaces` 下的 `id`，保留绑定名 `DB` 和 `MEDIA_KV`。运行以下命令创建数据表和部署 Worker。
 
 ```sh
 npx wrangler d1 execute hurvin-inbox --remote --file=./schema.sql
@@ -55,4 +55,4 @@ npx wrangler secret put DATA_KEY < ../.studio/inbox/remote-data-key
 
 5. 日后在 Studio 的「线上」收件箱操作。回复和删除立即生效，不需要提交 Git 或重新发布。服务端按分钟使用加密密钥派生的网络地址摘要做限流，不把访客 IP 存入留言表。匿名仅表示无需署名，网络服务商仍会处理连接信息。消息在服务端解密，能管理 Worker 及其密钥的人应当可信。
 
-在项目根目录运行 `node --test box/verify.mjs` 可用内存数据库验证访客与管理员权限、凭码查询、加密附件、回复和限流。已有 Worker 升级时，请先添加 [R2 绑定](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)，再重新部署 Worker。参见 [D1 使用说明](https://developers.cloudflare.com/d1/get-started/) 和 [Worker 私密变量](https://developers.cloudflare.com/workers/configuration/secrets/)。
+在项目根目录运行 `node --test box/verify.mjs` 可用内存数据库验证访客与管理员权限、凭码查询、加密附件、回复和限流。[Workers KV](https://developers.cloudflare.com/kv/concepts/how-kv-works/) 的写入在不同地区之间同步可能有延迟，刚提交后如果附件暂时不可用，请稍后重试。可查看 [KV 存储与请求限额](https://developers.cloudflare.com/kv/platform/limits/)。参见 [D1 使用说明](https://developers.cloudflare.com/d1/get-started/) 和 [Worker 私密变量](https://developers.cloudflare.com/workers/configuration/secrets/)。
