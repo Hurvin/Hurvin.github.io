@@ -44,7 +44,7 @@ export default {
 	// 目标，留空则版权名显示为纯文本
 	author: {
 		name: 'Hurvin',
-		avatar: '/favicon.svg',
+		avatar: '/icon-192.png',
 		website: 'https://github.com/Hurvin',
 	},
 	// 文章页许可声明（src/components/ArticleFooter.astro）

@@ -7,6 +7,7 @@ import Header from '../components/Header.astro'
 import RainbowBanner from '../components/RainbowBanner.astro'
 import SeoHead from '../components/seo/SeoHead.astro'
 import { assertAllowedImageSource } from '../utils/image'
+import { siteIcon } from '../utils/site-icon'
 import '@fontsource-variable/inter'
 import '../styles/global.scss'
 
@@ -62,10 +63,24 @@ window.__vite_plugin_react_preamble_installed__ = true
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="generator" content={Astro.generator} />
-		<link rel="icon" href={blogConfig.favicon} />
-		<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-		<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-		<link rel="manifest" href="/manifest.webmanifest" />
+		<link
+			rel="icon"
+			type="image/svg+xml"
+			sizes="any"
+			href={siteIcon(blogConfig.favicon)}
+		/>
+		<link
+			rel="icon"
+			type="image/png"
+			sizes="32x32"
+			href={siteIcon('/favicon-32.png')}
+		/>
+		<link
+			rel="apple-touch-icon"
+			sizes="180x180"
+			href={siteIcon('/apple-touch-icon.png')}
+		/>
+		<link rel="manifest" href={siteIcon('/manifest.webmanifest')} />
 		<meta name="theme-color" content={blogConfig.accentColor} />
 		{
 			props.preconnectOrigins?.map(origin => (
