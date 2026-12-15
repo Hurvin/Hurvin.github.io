@@ -6,6 +6,7 @@ export default antfu({
 	ignores: [
 		'.agents/**',
 		'.astro/**',
+		'.studio/**',
 		'dist/**',
 		'content/**/*.md',
 		'public/feed.xsl',

@@ -1,20 +1,26 @@
 import type { FooterNav } from './types/footer'
 import type { NavEntry } from './types/nav'
 
+export const FOLDER_PREVIEW_COUNT = 5
 export const HOME_PAGE_SIZE = 8
 export const ARCHIVE_PAGE_SIZE = 10
 export const SEARCH_PAGE_SIZE = 30
 
 export const nav: NavEntry[] = [
-	{ text: '分类', url: '/categories/' },
-	{ text: '友链', url: '/friends/' },
-	{ text: '关于', url: '/about/' },
+	{ text: '项目', url: '/works/' },
+	{ text: '摄影', url: '/photography/' },
+	{ text: '音乐', url: '/music/' },
+	{ text: '活动', url: '/events/' },
+	{ text: '提问箱', url: '/ask/' },
 	{
 		title: '更多',
 		items: [
-			{ text: 'GitHub', url: 'https://github.com/Hurvin', external: true },
-			{ text: '作品', url: '/works/' },
+			{ text: '关于', url: '/about/' },
+			{ text: '文章', url: '/archives/' },
+			{ text: '分类', url: '/categories/' },
+			{ text: '友链', url: '/friends/' },
 			{ text: '订阅', url: '/subscribe/' },
+			{ text: 'GitHub', url: 'https://github.com/Hurvin', external: true },
 		],
 	},
 ]
@@ -41,7 +47,8 @@ export const footerNav = [
 	{
 		title: '更多',
 		items: [
-			{ text: '作品', url: '/works/' },
+			{ text: '项目', url: '/works/' },
+			{ text: '提问箱', url: '/ask/' },
 			{ text: '订阅', url: '/subscribe/' },
 		],
 	},

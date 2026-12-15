@@ -1,8 +1,9 @@
 ---
 import { ArrowUpRight } from 'lucide-astro'
 import { getWorks } from '../../utils/work'
-import PageHeading from '../PageHeading.astro'
+import Card from './Card.astro'
 import Folder from './Folder.astro'
+import FolderGallery from './FolderGallery.astro'
 
 interface Props {
 	home?: boolean
@@ -11,40 +12,31 @@ const { home = false } = Astro.props
 const works = await getWorks()
 ---
 
-<section class:list={['page-shell', 'page-bottom', 'work-folders', { home }]}>
+<FolderGallery kind="work" title="项目" home={home} empty={!works.length}>
+	<header slot="heading" class="folder-heading">
+		<h2 class="section-heading">我的作品</h2>
+		<a
+			href="https://github.com/Hurvin"
+			target="_blank"
+			rel="noopener noreferrer"
+		>
+			GitHub <ArrowUpRight size={16} aria-hidden="true" />
+		</a>
+	</header>
 	{
-		home ? (
-			<header class="folder-heading">
-				<h2 class="section-heading">我的作品</h2>
-				<a
-					href="https://github.com/Hurvin"
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					GitHub <ArrowUpRight size={16} aria-hidden="true" />
-				</a>
-			</header>
-		) : (
-			<PageHeading title="作品" />
-		)
+		works.map(work => (
+			<Folder
+				id={work.id}
+				title={work.data.title}
+				subtitle={work.data.category}
+				label="作品"
+			>
+				<Card work={work} />
+			</Folder>
+		))
 	}
-	{
-		works.length ? (
-			<div class="folder-grid">
-				{works.map(work => (
-					<Folder work={work} />
-				))}
-			</div>
-		) : (
-			<p class="muted">还没有公开的作品。</p>
-		)
-	}
-	<noscript>
-		<style is:inline>
-			.folder-grid {
-				display: none;
-			}
-		</style>
+	<p slot="empty" class="muted">还没有公开的作品。</p>
+	<Fragment slot="fallback">
 		{
 			works.map(({ data }) => (
 				<p>
@@ -52,54 +44,9 @@ const works = await getWorks()
 				</p>
 			))
 		}
-	</noscript>
-</section>
-
-<dialog
-	class="fstage"
-	data-folder-stage
-	data-lenis-prevent
-	aria-labelledby="stage-title"
-	aria-describedby="stage-meta"
->
-	<header class="fstage-bar">
-		<div>
-			<p class="fstage-title" id="stage-title"></p>
-			<p class="fstage-meta" id="stage-meta"></p>
-		</div>
-		<button
-			type="button"
-			class="fstage-close"
-			autofocus
-			aria-label="关闭作品详情"
-		>
-			<svg
-				viewBox="0 0 16 16"
-				width="16"
-				height="16"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.5"
-				aria-hidden="true"
-			>
-				<path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round"></path>
-			</svg>
-		</button>
-	</header>
-	<div class="fstage-hint">
-		<button type="button" data-prev aria-label="上一张">←</button>
-		<button type="button" data-next aria-label="下一张">→</button>
-	</div>
-	<span class="sr-only" aria-live="polite" data-stage-status></span>
-</dialog>
-
+	</Fragment>
+</FolderGallery>
 <style>
-	/* The 3D flap projects beyond the viewport during rotation. Clip only
-	   at the viewport-wide main, keeping the fan and its shadows intact. */
-	:global(#main-content):has(.work-folders) {
-		overflow-x: clip;
-	}
-
 	.folder-heading {
 		display: flex;
 		justify-content: space-between;
@@ -111,197 +58,4 @@ const works = await getWorks()
 		align-items: center;
 		font-size: var(--font-size-small);
 	}
-	.folder-grid {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 52px 32px;
-		margin-top: 60px;
-	}
-	.home .folder-grid {
-		margin-top: 26px;
-	}
-	@media (min-width: 601px) and (max-width: 800px) {
-		.folder-grid {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 48px 26px;
-		}
-	}
-	@media (max-width: 600px) {
-		.folder-grid {
-			grid-template-columns: minmax(0, 1fr);
-			gap: 52px;
-			max-width: 366px;
-			margin-inline: auto;
-		}
-	}
-	:global(html.folder-open) {
-		overflow: hidden;
-		overscroll-behavior: none;
-	}
-
-	/* Keep Fayaz's type and neutral palette as the same cards move into the dialog. */
-	.folder-grid,
-	.fstage {
-		--stage-title: oklch(26.9% 0 none);
-		--stage-secondary: oklch(55.6% 0 none);
-		--stage-body: oklch(43.9% 0 none);
-		--stage-hint: oklch(70.8% 0 none);
-		font-family:
-			'SF Compact',
-			-apple-system,
-			BlinkMacSystemFont,
-			'Segoe UI',
-			Roboto,
-			Helvetica,
-			Arial,
-			sans-serif;
-		font-feature-settings: normal;
-		line-height: 1.5;
-	}
-	:global(.dark) .folder-grid,
-	:global(.dark) .fstage {
-		--stage-title: #f5f5f5;
-		--stage-secondary: #b4b4b4;
-		--stage-body: #ccc;
-		--stage-hint: #aaa;
-	}
-
-	/* Fayaz Folder.astro's viewport stage. The dialog keeps the background
-	   inert without introducing a new, width-constrained content panel. */
-	.fstage {
-		--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-		--scrim: rgb(250 250 250 / 0.86);
-		--stage-button: rgb(255 255 255 / 0.7);
-		position: fixed;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		max-width: none;
-		max-height: none;
-		margin: 0;
-		padding: 0;
-		border: 0;
-		overflow: clip;
-		background: transparent;
-		overscroll-behavior: contain;
-		touch-action: pan-y pinch-zoom;
-	}
-	:global(.dark) .fstage {
-		--scrim: rgb(16 16 16 / 0.86);
-		--stage-button: rgb(55 55 55 / 0.8);
-	}
-	.fstage::backdrop {
-		background: transparent;
-	}
-	.fstage::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background: var(--scrim);
-		-webkit-backdrop-filter: blur(24px) saturate(140%);
-		backdrop-filter: blur(24px) saturate(140%);
-	}
-	.fstage::before,
-	.fstage-bar,
-	.fstage-hint {
-		opacity: 0;
-		transition: opacity 240ms var(--ease-out);
-	}
-	.fstage.is-open::before,
-	.fstage.is-open .fstage-bar,
-	.fstage.is-open .fstage-hint {
-		opacity: 1;
-	}
-	.fstage-bar,
-	.fstage-hint {
-		z-index: 1;
-		pointer-events: none;
-	}
-	.fstage button {
-		pointer-events: auto;
-	}
-	.fstage-bar {
-		position: absolute;
-		inset: 0 0 auto;
-		display: flex;
-		align-items: start;
-		justify-content: space-between;
-		padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem 1.5rem;
-	}
-	.fstage-title,
-	.fstage-meta {
-		margin: 0;
-	}
-	.fstage-title {
-		font-size: 0.875rem;
-		font-weight: 500;
-		color: var(--stage-title);
-	}
-	.fstage-meta {
-		margin-top: 0.125rem;
-		font-size: 0.75rem;
-		color: var(--stage-secondary);
-	}
-	.fstage button {
-		border: 0;
-		padding: 0;
-		cursor: pointer;
-		position: relative;
-	}
-	.fstage-close {
-		display: grid;
-		place-items: center;
-		width: 2rem;
-		height: 2rem;
-		border-radius: 999px;
-		color: var(--stage-secondary);
-		background: var(--stage-button);
-		box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05);
-		transition:
-			color 160ms var(--ease-out),
-			transform 160ms var(--ease-out);
-	}
-	.fstage-close::after {
-		content: '';
-		position: absolute;
-		inset: -6px;
-	}
-	.fstage-close:active {
-		transform: scale(0.94);
-	}
-	.fstage-hint {
-		position: absolute;
-		inset: auto 0 max(1.75rem, env(safe-area-inset-bottom));
-		display: flex;
-		justify-content: center;
-		font-size: 0.75rem;
-		color: var(--stage-hint);
-	}
-	.fstage-hint button {
-		display: flex;
-		align-items: center;
-		width: 44px;
-		height: 44px;
-		margin-block: -13px;
-		color: inherit;
-		background: none;
-	}
-	.fstage-hint [data-prev] {
-		justify-content: end;
-		padding-right: 2px;
-	}
-	.fstage-hint [data-next] {
-		justify-content: start;
-		padding-left: 2px;
-	}
-	@media (hover: hover) and (pointer: fine) {
-		.fstage button:hover {
-			color: var(--stage-title);
-		}
-	}
 </style>
-
-<script>
-	import { initializeFolders } from '../../utils/folders'
-	initializeFolders()
-</script>

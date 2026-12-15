@@ -1,0 +1,192 @@
+---
+import process from 'node:process'
+import { Image } from 'astro:assets'
+import { getCollection } from 'astro:content'
+import { FOLDER_PREVIEW_COUNT } from '../../consts'
+import Folder from './Folder.astro'
+import FolderGallery from './FolderGallery.astro'
+import Slide from './Slide.astro'
+
+interface Props {
+	gallery: 'albums' | 'playlists'
+	title: string
+}
+
+const { gallery, title } = Astro.props
+const music = gallery === 'playlists'
+const entries = music
+	? await getCollection('playlists')
+	: await getCollection('albums')
+const real = entries.filter(entry => !entry.id.startsWith('demo/'))
+const demo = !process.env.CI && !real.length && entries.length > 0
+const folders = (demo ? entries : real)
+	.filter(({ data }) => !data.draft)
+	.sort((a, b) => a.id.localeCompare(b.id))
+	.map(({ id, data }) => {
+		const items =
+			'photos' in data
+				? data.photos.map(photo => ({
+						image: photo.src,
+						label: photo.alt,
+						caption: photo.title,
+						artist: undefined,
+						url: undefined,
+					}))
+				: data.tracks.map((track, index) => ({
+						image: track.cover,
+						label: track.title || `${data.title} 第 ${index + 1} 首歌`,
+						caption: track.title,
+						artist: track.artist,
+						url: track.share_url,
+					}))
+		return {
+			id,
+			title: data.title,
+			url: 'tracks' in data ? data.share_url : undefined,
+			items,
+		}
+	})
+---
+
+<FolderGallery
+	title={title}
+	kind={music ? 'playlist' : 'album'}
+	empty={!folders.length}
+	demo={demo}
+>
+	<Fragment slot="empty"><slot /></Fragment>
+	{
+		folders.map(folder => (
+			<Folder
+				id={folder.id}
+				title={folder.title}
+				label={music ? '歌单' : '相册'}
+				subtitle={`${folder.items.length} ${music ? '首歌' : '张照片'}`}
+				shareUrl={folder.url}
+			>
+				{folder.items.map(({ image, label, caption, artist, url }, i) => {
+					const ratio =
+						music || typeof image === 'string' ? 1 : image.width / image.height
+					// Allow for the white print border without cropping the original photo.
+					const frameRatio = music ? 1 : 1 / (0.94 / ratio + 0.06)
+					const width = music ? 47 : Math.min(56, 55 * frameRatio)
+					const Tag = url ? 'a' : 'div'
+					const maxWidth =
+						typeof image === 'string'
+							? 500
+							: Math.min(image.width, music ? 960 : 1800)
+					return (
+						<Slide
+							kind={music ? 'track' : 'photo'}
+							label={label}
+							caption={caption}
+							artist={artist}
+							w={width}
+							top={i === 0 ? -2 : 3 + (i % 3) * 2}
+							ratio={String(frameRatio)}
+						>
+							<Tag
+								class:list={['print', { music }]}
+								{...(url
+									? {
+											href: url,
+											target: '_blank',
+											rel: 'noopener noreferrer',
+											'aria-label': `打开「${label}」的分享链接`,
+										}
+									: {})}
+							>
+								{typeof image === 'string' ? (
+									<img
+										src={i < FOLDER_PREVIEW_COUNT ? image : undefined}
+										data-cover-src={
+											i >= FOLDER_PREVIEW_COUNT ? image : undefined
+										}
+										alt={label}
+										width={maxWidth}
+										height={maxWidth}
+										referrerpolicy="no-referrer"
+										draggable="false"
+										decoding="async"
+										loading={i === 0 ? 'eager' : 'lazy'}
+									/>
+								) : (
+									<Image
+										src={image}
+										alt={label}
+										draggable="false"
+										format="webp"
+										quality={88}
+										widths={[240, 480, 800, 1200]
+											.filter(w => w < maxWidth)
+											.concat(maxWidth)}
+										sizes="210px"
+										width={maxWidth}
+										loading={i === 0 ? 'eager' : 'lazy'}
+									/>
+								)}
+							</Tag>
+						</Slide>
+					)
+				})}
+			</Folder>
+		))
+	}
+	<Fragment slot="fallback">
+		{
+			folders.map(folder => (
+				<section>
+					<h2>{folder.title}</h2>
+					{folder.items.map(item => (
+						<p>
+							<a
+								href={
+									item.url ??
+									(typeof item.image === 'string' ? item.image : item.image.src)
+								}
+							>
+								{item.label}
+							</a>
+							{item.artist && ` · ${item.artist}`}
+						</p>
+					))}
+				</section>
+			))
+		}
+	</Fragment>
+</FolderGallery>
+<style>
+	.print {
+		display: block;
+		width: 100%;
+		height: 100%;
+		background: white;
+		padding: var(--pad);
+		box-shadow: var(--lift);
+		border-radius: var(--radius);
+		transition: border-radius 450ms var(--ease-in-out);
+		user-select: none;
+		-webkit-user-drag: none;
+	}
+	.print :global(img) {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border-radius: calc(var(--radius) - var(--pad));
+		object-fit: contain;
+		transition: inherit;
+	}
+	.print.music {
+		padding: 0;
+		border-radius: calc(var(--radius) * 0.68);
+	}
+	.music :global(img) {
+		border-radius: inherit;
+		object-fit: cover;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.print {
+			transition: none;
+		}
+	}
+</style>

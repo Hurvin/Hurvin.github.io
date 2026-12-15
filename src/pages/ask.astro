@@ -1,0 +1,1026 @@
+---
+import {
+	ArrowLeft,
+	ArrowUp,
+	Check,
+	CircleUserRound,
+	Copy,
+	Image as Picture,
+	Search,
+	Video,
+	X,
+} from 'lucide-astro'
+import avatar from '../assets/hurvin-avatar.jpg'
+import Layout from '../layouts/Layout.astro'
+---
+
+<Layout title="提问箱" description="给 Hurvin 留言，凭查询码查看回复。">
+	<section class="ask page-shell page-bottom">
+		<div class="folder">
+			<div class="back" aria-hidden="true">
+				<svg viewBox="0 0 640 146" preserveAspectRatio="none"
+					><path
+						d="M0 146V38Q0 0 38 0H208C263 0 242 56 299 56H600Q640 56 640 96V146Z"
+						fill="currentColor"></path></svg
+				>
+			</div>
+			<h1>提问箱</h1>
+			<div class="pile" aria-hidden="true">
+				<div class="note"><i></i><i></i><i></i><i></i></div>
+				<div class="envelope">
+					<svg viewBox="0 0 240 156"
+						><defs>
+							<linearGradient id="fold" x2="0" y2="1"
+								><stop stop-color="#b8dfff"></stop><stop
+									offset="1"
+									stop-color="#75b3fb"></stop></linearGradient
+							>
+							<linearGradient id="seam" x2="0" y2="1"
+								><stop stop-color="#5899ed"></stop><stop
+									offset="1"
+									stop-color="#a9d4ff"></stop></linearGradient
+							>
+						</defs>
+						<path d="M0 0H240V156H0Z" fill="url(#seam)"></path>
+						<path
+							d="M-3 153L110 66Q120 59 130 66L243 153V160H-3Z"
+							fill="url(#fold)"
+							stroke="#ffffff66"></path>
+						<path
+							d="M-4 -2H244L130 88Q120 96 110 88Z"
+							fill="url(#fold)"
+							stroke="#ffffff99"
+							stroke-width="1.4"></path>
+					</svg>
+				</div>
+				<div class="snapshot"><img src={avatar.src} alt="" /></div>
+			</div>
+			<div class="flap">
+				<noscript>请启用 JavaScript 后提问。</noscript>
+				<div class="tools">
+					<label id="identity"
+						><CircleUserRound size={20} strokeWidth={1.7} />
+						<input
+							id="nickname"
+							aria-label="昵称，选填"
+							type="text"
+							placeholder="昵称（选填）"
+							maxlength="30"
+							autocomplete="off"
+							form="write-form"
+						/>
+					</label>
+					<button type="button" id="compose" hidden
+						><ArrowLeft size={16} />返回提问</button
+					>
+					<button type="button" id="read"><Search size={16} />查询回复</button>
+				</div>
+				<form id="write-form" method="post" autocomplete="off">
+					<div id="composer">
+						<textarea
+							id="question"
+							aria-label="提问内容"
+							placeholder="欢迎向我匿名提问"
+							maxlength="1500"
+							rows="5"></textarea>
+						<div id="pending" class="items"></div>
+						<div class="bottom">
+							<input
+								id="photos"
+								type="file"
+								hidden
+								multiple
+								accept="image/jpeg,image/png,image/webp,image/gif"
+							/>
+							<input
+								id="movies"
+								type="file"
+								hidden
+								multiple
+								accept="video/mp4,video/webm,video/quicktime"
+							/>
+							<button
+								type="button"
+								id="add-photo"
+								aria-label="插入图片"
+								title="插入图片"
+								><Picture size={21} strokeWidth={1.7} /><span>图片</span
+								></button
+							>
+							<button
+								type="button"
+								id="add-video"
+								aria-label="插入视频"
+								title="插入视频"
+								><Video size={22} strokeWidth={1.7} /><span>视频</span></button
+							>
+							<small id="counter"></small>
+							<button type="submit" class="primary" disabled
+								>发送 <ArrowUp size={17} /></button
+							>
+						</div>
+					</div>
+				</form>
+				<div id="receipt" hidden>
+					<h2 tabindex="-1" id="sent"><Check size={21} />留言已送达</h2>
+					<p>保存查询码，稍后凭码查看回复。</p>
+					<code id="ticket"></code>
+					<button type="button" class="primary" id="copy"
+						><Copy size={16} />复制查询码</button
+					>
+					<button type="button" class="link" id="again">再写一条</button>
+				</div>
+				<form id="lookup-form" method="post" hidden autocomplete="off">
+					<h2>查询回复</h2>
+					<div class="query">
+						<input
+							type="text"
+							aria-label="查询码"
+							id="code"
+							required
+							placeholder="输入查询码"
+							autocomplete="off"
+							maxlength="80"
+							spellcheck="false"
+							autocorrect="off"
+						/>
+						<button type="submit" class="primary" disabled
+							><Search size={16} />查询</button
+						>
+					</div>
+					<article id="result" hidden>
+						<div class="meta">
+							<b id="writer"></b><time id="created"></time>
+						</div>
+						<p id="text"></p>
+						<div id="received" class="items"></div>
+						<div class="reply">
+							<div class="meta"><b>Hurvin</b><time id="answered"></time></div>
+							<p id="answer"></p>
+						</div>
+						<button type="button" class="link" id="clear">清除本次查询</button>
+					</article>
+				</form>
+				<p role="status" aria-live="polite" id="notice"></p>
+			</div>
+		</div>
+		<dialog id="viewer">
+			<button type="button" aria-label="关闭预览"><X size={20} /></button><div>
+			</div>
+		</dialog>
+	</section>
+</Layout>
+
+<script>
+	import { ASK_ORIGIN } from '../../box/config.mjs'
+	import { copyText } from '../utils/clipboard'
+
+	const el = <T extends HTMLElement = HTMLElement>(id: string) =>
+		document.getElementById(id) as T
+	const local = ['localhost', '127.0.0.1'].includes(location.hostname)
+	const endpoint = local ? 'http://127.0.0.1:4323/api' : ASK_ORIGIN
+	const write = el<HTMLFormElement>('write-form')
+	const lookup = el<HTMLFormElement>('lookup-form')
+	const message = el<HTMLTextAreaElement>('question')
+	const nickname = el<HTMLInputElement>('nickname')
+	const code = el<HTMLInputElement>('code')
+	const notice = el('notice')
+	const receipt = el('receipt')
+	const ticket = el('ticket')
+	const result = el('result')
+
+	const files: File[] = []
+	const picker = el<HTMLInputElement>('photos')
+	const movies = el<HTMLInputElement>('movies')
+	const viewer = el<HTMLDialogElement>('viewer')
+	const content = viewer.querySelector('div')!
+
+	const pending = el('pending')
+	const received = el('received')
+	let loading: AbortController | undefined
+	let submitting = false
+	function resetItems(list: HTMLElement) {
+		viewer.close()
+		for (const item of list.querySelectorAll<HTMLElement>('[data-url]'))
+			URL.revokeObjectURL(item.dataset.url!)
+		list.replaceChildren()
+	}
+	viewer.querySelector('button')!.onclick = () => viewer.close()
+	viewer.onclick = e => {
+		if (e.target === viewer) viewer.close()
+	}
+	viewer.onclose = () => content.replaceChildren()
+	function thumbnail(blob: Blob, index: number, remove?: () => void) {
+		const item = document.createElement('div')
+		const url = URL.createObjectURL(blob)
+		item.dataset.url = url
+		const video = blob.type.startsWith('video/')
+		const open = document.createElement('button')
+		open.type = 'button'
+		open.ariaLabel = `预览${video ? '视频' : '图片'}${index + 1}`
+		const thumb = video
+			? document.createElement('video')
+			: document.createElement('img')
+		thumb.src = url
+		if (thumb instanceof HTMLVideoElement) {
+			thumb.muted = true
+			thumb.playsInline = true
+			thumb.preload = 'metadata'
+			open.className = 'movie'
+		} else thumb.alt = ''
+		open.append(thumb)
+		open.onclick = () => {
+			const large = thumb.cloneNode() as HTMLVideoElement | HTMLImageElement
+			if (large instanceof HTMLVideoElement) {
+				large.controls = true
+				large.muted = false
+				large.playsInline = true
+			}
+			content.replaceChildren(large)
+			viewer.showModal()
+			if (large instanceof HTMLVideoElement) void large.play().catch(() => {})
+		}
+		item.append(open)
+		if (remove) {
+			const close = document.createElement('button')
+			close.ariaLabel = `移除附件${index + 1}`
+			close.className = 'remove'
+			close.type = 'button'
+			close.textContent = '×'
+			close.onclick = remove
+			item.append(close)
+		}
+		return item
+	}
+	function showFiles() {
+		resetItems(pending)
+		files.forEach((f, i) =>
+			pending.append(
+				thumbnail(f, i, () => {
+					files.splice(i, 1)
+					notice.textContent = ''
+					showFiles()
+				}),
+			),
+		)
+	}
+	function add(input: FileList | null) {
+		if (!input?.length || submitting) return
+		const next = [...files, ...input]
+		if (next.length > 4) {
+			notice.textContent = '最多添加 4 个附件。'
+			return
+		}
+		if (next.reduce((n, f) => n + f.size, 0) > 16 * 1024 * 1024) {
+			notice.textContent = '附件合计不能超过 16 MB。'
+			return
+		}
+		if (
+			next.some(
+				f =>
+					![
+						'image/jpeg',
+						'image/png',
+						'image/webp',
+						'image/gif',
+						'video/mp4',
+						'video/webm',
+						'video/quicktime',
+					].includes(f.type),
+			)
+		) {
+			notice.textContent =
+				'请选择 JPG、PNG、WebP、GIF 图片或 MP4、WebM、MOV 视频。'
+			return
+		}
+		notice.textContent = ''
+		files.push(...input)
+		showFiles()
+	}
+	for (const input of [picker, movies])
+		input.onchange = () => {
+			add(input.files)
+			input.value = ''
+		}
+	el('add-photo').onclick = () => picker.click()
+	el('add-video').onclick = () => movies.click()
+	message.onpaste = e => {
+		if (e.clipboardData?.files.length) {
+			e.preventDefault()
+			add(e.clipboardData.files)
+		}
+	}
+	write.ondragover = e => {
+		e.preventDefault()
+		write.classList.add('drag')
+	}
+	write.ondragleave = () => write.classList.remove('drag')
+	write.ondrop = e => {
+		e.preventDefault()
+		write.classList.remove('drag')
+		add(e.dataTransfer?.files || null)
+	}
+	function form() {
+		const body = new FormData()
+		body.append('name', nickname.value)
+		body.append('message', message.value)
+		for (const f of files) body.append('media', f, 'attachment')
+		return body
+	}
+	async function receive(value: string, length: number) {
+		const controller = new AbortController()
+		loading = controller
+		for (let index = 0; index < length; index++) {
+			try {
+				const response = await fetch(`${endpoint}/lookup`, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ code: value, index }),
+					signal: controller.signal,
+					cache: 'no-store',
+					credentials: 'omit',
+					redirect: 'error',
+					referrerPolicy: 'no-referrer',
+				})
+				if (!response.ok) throw new Error('附件未能加载')
+				const blob = await response.blob()
+				if (controller.signal.aborted) return
+				received.append(thumbnail(blob, index))
+			} catch {
+				if (controller.signal.aborted) return
+				notice.textContent = '附件未能加载，请稍后重新查询。'
+			}
+		}
+	}
+
+	const count = () => {
+		el('counter').textContent =
+			message.value.length > 1200 ? `${message.value.length} / 1500` : ''
+	}
+	const date = (value: number) =>
+		new Date(value).toLocaleString('zh-CN', {
+			dateStyle: 'medium',
+			timeStyle: 'short',
+		})
+	function clearResult() {
+		loading?.abort()
+		resetItems(received)
+		result.hidden = true
+		for (const id of ['writer', 'created', 'text', 'answered', 'answer'])
+			el(id).textContent = ''
+	}
+	function choose(read: boolean) {
+		el('compose').hidden = !read
+		el('read').hidden = read
+		el('identity').hidden = read || !!ticket.textContent
+		lookup.hidden = !read
+		write.hidden = read || !!ticket.textContent
+		receipt.hidden = read || !ticket.textContent
+		if (endpoint) notice.textContent = ''
+		if (read) code.focus()
+		else {
+			clearResult()
+			code.value = ''
+		}
+	}
+	function setBusy(busy: boolean) {
+		submitting = busy
+		document.querySelectorAll<HTMLButtonElement>('.flap button').forEach(b => {
+			b.disabled = busy || (!endpoint && b.type === 'submit')
+		})
+		for (const field of [message, nickname, code]) field.readOnly = busy
+	}
+	if (!endpoint) notice.textContent = '提问箱暂未开放。'
+	setBusy(false)
+
+	message.addEventListener('input', count)
+	el('compose').onclick = () => choose(false)
+	el('read').onclick = () => choose(true)
+	el('copy').onclick = async () => {
+		const copied = await copyText(ticket.textContent || '')
+		notice.textContent = copied ? '查询码已复制' : '请选中查询码手动复制。'
+	}
+	el('again').onclick = () => {
+		// eslint-disable-next-line no-alert -- The receipt cannot be recovered after clearing.
+		if (!window.confirm('请先保存查询码，继续后将无法再次显示。')) return
+		ticket.textContent = ''
+		choose(false)
+		message.focus()
+	}
+	code.addEventListener('input', () => {
+		clearResult()
+		notice.textContent = ''
+	})
+	el('clear').onclick = () => {
+		code.value = ''
+		clearResult()
+		notice.textContent = ''
+		code.focus()
+	}
+	async function submit(event: SubmitEvent) {
+		event.preventDefault()
+		if (!endpoint || submitting) return
+		const reading = event.currentTarget === lookup
+		if (reading) clearResult()
+		if (reading ? !code.value.trim() : !message.value.trim() && !files.length) {
+			notice.textContent = reading ? '请输入查询码。' : '请填写留言内容。'
+			return
+		}
+		setBusy(true)
+		notice.textContent = reading ? '正在查询…' : '正在发送…'
+		try {
+			const response = await fetch(endpoint + (reading ? '/lookup' : '/ask'), {
+				method: 'POST',
+				headers: reading ? { 'Content-Type': 'application/json' } : {},
+				credentials: 'omit',
+				cache: 'no-store',
+				redirect: 'error',
+				referrerPolicy: 'no-referrer',
+				signal: AbortSignal.timeout(90000),
+				body: reading ? JSON.stringify({ code: code.value }) : form(),
+			})
+			const data = await response.json()
+			if (!response.ok) {
+				notice.textContent = data.error || '暂时无法处理请求。'
+				return
+			}
+			notice.textContent = ''
+			if (reading) {
+				el('writer').textContent = data.name || '匿名'
+				el('created').textContent = date(data.created)
+				el('text').textContent = data.message
+				el('answer').textContent =
+					data.reply || '已收到你的留言，暂时还没有回复。'
+				el('answered').textContent = data.answered
+					? date(data.answered)
+					: '待回复'
+				result.hidden = false
+				void receive(code.value, data.media?.length || 0)
+			} else {
+				ticket.textContent = data.code
+				files.length = 0
+				showFiles()
+				write.reset()
+				count()
+				choose(false)
+				el('sent').focus()
+			}
+		} catch {
+			notice.textContent = local
+				? '无法连接本地提问箱，请确认 Hurvin Studio 正在运行。'
+				: '暂时无法连接提问箱，请稍后重试。'
+		} finally {
+			setBusy(false)
+		}
+	}
+	write.onsubmit = submit
+	lookup.onsubmit = submit
+	window.addEventListener('pagehide', () => {
+		lookup.reset()
+		files.length = 0
+		showFiles()
+		write.reset()
+		clearResult()
+		ticket.textContent = ''
+		choose(false)
+		count()
+	})
+</script>
+<style>
+	.ask {
+		--ink: #262628;
+		--quiet: #60616a;
+		--surface: rgb(255 255 255/0.56);
+		--edge: rgb(255 255 255/0.86);
+		--back: #efeff0;
+		--base: #dadbde;
+		--tint: #ffffff4d;
+		color: var(--ink);
+		max-width: 690px;
+		padding: clamp(124px, 20vh, 230px) 22px 150px;
+		margin: 0 auto;
+		min-height: 85vh;
+		box-sizing: border-box;
+		font-family:
+			'SF Compact',
+			-apple-system,
+			BlinkMacSystemFont,
+			'Segoe UI',
+			Roboto,
+			Helvetica,
+			Arial,
+			sans-serif;
+	}
+	:global(.dark) .ask {
+		--ink: #f4f4f6;
+		--quiet: #bebec7;
+		--surface: rgb(22 23 27/0.57);
+		--edge: #ffffff29;
+		--back: #45464c;
+		--base: #2c2d32;
+		--tint: #ffffff14;
+	}
+	.ask [hidden] {
+		display: none !important;
+	}
+	.folder {
+		isolation: isolate;
+		container-type: inline-size;
+		position: relative;
+	}
+	.back {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		z-index: -2;
+		filter: drop-shadow(0 1px 2px #0000000a) drop-shadow(0 6px 12px #0000000a)
+			drop-shadow(0 18px 32px #0000000e);
+	}
+	.back svg {
+		display: block;
+		color: var(--back);
+		width: 100%;
+		height: 23cqw;
+	}
+	.back:after {
+		content: '';
+		position: absolute;
+		inset: 22cqw 0 0;
+		border-radius: 0 0 5.3cqw 5.3cqw;
+		background: linear-gradient(var(--back), var(--base));
+	}
+	h1 {
+		margin: 0;
+		position: absolute;
+		left: 5.5cqw;
+		top: 5cqw;
+		color: var(--ink);
+		font-weight: 600;
+		font-size: clamp(22px, 4.75cqw, 31px);
+		line-height: 1.2;
+		letter-spacing: -0.04em;
+	}
+	.pile {
+		height: 23cqw;
+		pointer-events: none;
+		position: relative;
+		z-index: -1;
+	}
+	.pile > div {
+		position: absolute;
+		box-shadow:
+			0 2px 4px #00000012,
+			0 8px 16px #00000018;
+		transition: transform 0.52s cubic-bezier(0.2, 0.8, 0.22, 1.15);
+	}
+	.note {
+		left: 8%;
+		top: 68%;
+		width: 36%;
+		height: 29cqw;
+		transform: rotate(-8deg);
+		background: linear-gradient(140deg, #fffef9, #ffebbe);
+		border-radius: 2cqw;
+		padding: 4cqw 3cqw;
+	}
+	.note i {
+		display: block;
+		height: 0.56cqw;
+		margin-bottom: 2cqw;
+		background: #ebd9bb;
+		border-radius: 1cqw;
+	}
+	.note i:first-child {
+		width: 32%;
+		background: #f4bd6b;
+		height: 1cqw;
+	}
+	.envelope {
+		width: 40%;
+		top: 23%;
+		left: 32.5%;
+		border-radius: 2.3cqw;
+		transform: rotate(-6deg);
+		overflow: hidden;
+		border: 1px solid #fffd;
+	}
+	.envelope svg {
+		display: block;
+		filter: drop-shadow(0 2px 2px #1859b03b);
+	}
+	.envelope path:last-child {
+		filter: drop-shadow(0 3px 2px #00294840);
+	}
+	.snapshot {
+		top: -7%;
+		right: 8%;
+		width: 27%;
+		background: white;
+		border-radius: 2.4cqw;
+		transform: rotate(10deg);
+		padding: 1.1cqw 1.1cqw 3cqw;
+	}
+	.snapshot img {
+		display: block;
+		width: 100%;
+		border-radius: 1.5cqw;
+		aspect-ratio: 1;
+		object-fit: cover;
+	}
+	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+		.folder:hover .envelope {
+			transform: translateY(-1.5cqw) rotate(-8deg);
+		}
+		.folder:hover .snapshot {
+			transform: translateY(-1.7cqw) rotate(12deg);
+		}
+		.folder:hover .note {
+			transform: translateY(-1.2cqw) rotate(-10deg);
+		}
+	}
+	.flap {
+		position: relative;
+		isolation: isolate;
+		border-radius: 5.3cqw;
+		padding: clamp(17px, 4.3cqw, 30px);
+		background: linear-gradient(
+			to bottom,
+			rgb(255 255 255/0.5),
+			rgb(255 255 255/0.38)
+		);
+		-webkit-backdrop-filter: blur(16px) saturate(180%);
+		backdrop-filter: blur(16px) saturate(180%);
+		box-shadow:
+			inset 0 0 0 1px rgb(255 255 255/0.75),
+			0 -2px 6px -1px rgb(0 0 0/0.08),
+			0 18px 40px -18px #1719291c;
+	}
+	:global(.dark) .flap {
+		background: linear-gradient(#414146a1, #2b2b307d);
+		box-shadow:
+			inset 0 0 0 1px #ffffff34,
+			0 -2px 6px #0003;
+	}
+	.ask button,
+	.tools,
+	.bottom,
+	#identity,
+	.query,
+	.meta,
+	#sent,
+	.items {
+		display: flex;
+		align-items: center;
+	}
+	.tools,
+	.meta {
+		justify-content: space-between;
+		gap: 10px;
+	}
+	.tools {
+		margin: 0 4px 19px;
+		min-height: 35px;
+	}
+	.ask button {
+		display: inline-flex;
+		justify-content: center;
+		gap: 7px;
+		border: 0;
+		background: transparent;
+		color: var(--quiet);
+		cursor: pointer;
+		font-size: 14px;
+		font-weight: 500;
+		white-space: nowrap;
+		border-radius: 24px;
+		padding: 9px 12px;
+		transition:
+			background 0.18s,
+			transform 0.18s,
+			color 0.18s;
+	}
+	.ask button:disabled {
+		opacity: 0.5;
+		cursor: wait;
+	}
+	.ask button:active:not(:disabled) {
+		transform: scale(0.95);
+	}
+	.ask button:hover {
+		background: var(--tint);
+		color: var(--ink);
+	}
+	.ask input,
+	.ask textarea {
+		font: inherit;
+		line-height: 1.6;
+		min-width: 0;
+		border: none;
+		background: none;
+		color: var(--ink);
+		padding: 0;
+	}
+	.ask :is(input, textarea)::placeholder {
+		color: var(--quiet);
+		opacity: 0.84;
+	}
+	.ask :is(input, textarea):focus {
+		outline: 0;
+	}
+	#identity {
+		color: var(--quiet);
+		gap: 8px;
+		min-width: 0;
+		flex: 1;
+	}
+	#identity :global(svg) {
+		flex: none;
+	}
+	#identity input {
+		flex: 1;
+		font-size: 15px;
+	}
+	#identity:focus-within {
+		color: var(--ink);
+	}
+	#read,
+	#compose {
+		background: var(--surface);
+		box-shadow:
+			inset 0 0 0 1px var(--edge),
+			0 1px 3px #151a3010;
+		color: var(--ink);
+	}
+	#read {
+		margin-left: auto;
+	}
+	#read:hover,
+	#compose:hover {
+		background: var(--color-background-secondary);
+	}
+	#composer,
+	#receipt,
+	#lookup-form {
+		background: var(--surface);
+		box-shadow:
+			inset 0 0 0 1px var(--edge),
+			0 2px 8px #00000005;
+		border-radius: clamp(15px, 3.5cqw, 24px);
+		padding: clamp(14px, 3.5cqw, 24px);
+	}
+	#composer {
+		padding-bottom: 16px;
+		transition:
+			background 0.25s,
+			box-shadow 0.25s;
+	}
+	#composer:focus-within,
+	#lookup-form:focus-within {
+		box-shadow:
+			inset 0 0 0 1px var(--edge),
+			0 4px 14px #1719290c;
+	}
+	.drag #composer {
+		outline: 2px dashed var(--color-text-accent);
+	}
+	.ask textarea {
+		width: 100%;
+		display: block;
+		font-size: 17px;
+		min-height: 145px;
+		line-height: 1.7;
+		resize: none;
+	}
+	.bottom {
+		margin-top: 18px;
+		gap: 4px;
+	}
+	.bottom button {
+		padding: 9px 10px;
+	}
+	#add-photo {
+		margin-left: -8px;
+	}
+	#counter {
+		margin: 0 5px 0 auto;
+		color: var(--quiet);
+		font-size: 12px;
+	}
+	.ask .primary {
+		background: var(--ink);
+		color: var(--color-background-primary);
+		padding: 11px 18px;
+	}
+	.ask .primary:hover {
+		background: var(--ink);
+		color: var(--color-background-primary);
+		transform: translateY(-1px);
+		box-shadow: 0 4px 11px #0002;
+	}
+	.items {
+		flex-wrap: wrap;
+		gap: 12px;
+	}
+	.items:not(:empty) {
+		margin: 15px 0 6px;
+	}
+	.items :global(> div) {
+		position: relative;
+		width: min(20%, 96px);
+		aspect-ratio: 1;
+	}
+	.items :global(button) {
+		display: block;
+		padding: 0;
+		border: 0;
+		cursor: pointer;
+		width: 100%;
+		height: 100%;
+		border-radius: 12px;
+		overflow: hidden;
+	}
+	.items :global(video),
+	.items :global(img) {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		background: #232429;
+	}
+	.items :global(.movie)::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		margin: auto;
+		width: 0;
+		height: 0;
+		border: 9px solid transparent;
+		border-left: 14px solid white;
+		transform: translateX(5px);
+		filter: drop-shadow(0 2px 6px #0008);
+	}
+	.items :global(.remove) {
+		position: absolute;
+		top: -7px;
+		right: -7px;
+		color: white;
+		background: #28282b;
+		border: 2px solid var(--color-background-secondary);
+		line-height: 17px;
+		font-size: 16px;
+		width: 23px;
+		height: 23px;
+		border-radius: 50%;
+	}
+	#viewer {
+		color: white;
+		max-width: 94vw;
+		max-height: 92dvh;
+		overflow: visible;
+		padding: 0;
+		background: none;
+		border: 0;
+	}
+	#viewer::backdrop {
+		background: #101014ce;
+		backdrop-filter: blur(12px);
+	}
+	#viewer button {
+		position: fixed;
+		right: 24px;
+		top: 18px;
+		color: white;
+		background: #fff3;
+		padding: 11px;
+		z-index: 1;
+	}
+	#viewer :global(img),
+	#viewer :global(video) {
+		display: block;
+		max-width: 94vw;
+		max-height: 80dvh;
+		border-radius: 14px;
+	}
+	#receipt {
+		text-align: center;
+	}
+	#sent {
+		justify-content: center;
+		gap: 6px;
+	}
+	.ask h2 {
+		font-size: 20px;
+		margin: 2px 0 12px;
+	}
+	.ask p {
+		margin: 0;
+		line-height: 1.65;
+		color: var(--quiet);
+		font-size: 14px;
+	}
+	#notice:not(:empty) {
+		margin-top: 14px;
+		text-align: center;
+	}
+	code {
+		display: block;
+		user-select: all;
+		font:
+			600 clamp(15px, 3cqw, 20px)/1.55 ui-monospace,
+			monospace;
+		overflow-wrap: anywhere;
+		margin: 18px 0 24px;
+	}
+	.query {
+		gap: 10px;
+	}
+	.query input {
+		flex: 1;
+	}
+	#result {
+		border-top: 1px solid var(--color-border-primary);
+		margin-top: 20px;
+		padding-top: 20px;
+	}
+	#result p {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		color: var(--ink);
+		font-size: 16px;
+		margin-top: 9px;
+	}
+	.reply {
+		padding: 16px;
+		border-radius: 16px;
+		background: var(--surface);
+		margin-top: 20px;
+	}
+	.meta b {
+		overflow-wrap: anywhere;
+	}
+	time {
+		font-size: 12px;
+		color: var(--quiet);
+		flex: none;
+	}
+	#clear {
+		margin-top: 10px;
+	}
+	@media (max-width: 600px) {
+		.ask {
+			padding: clamp(104px, 17vh, 160px) 16px 120px;
+		}
+		.pile {
+			height: 28cqw;
+		}
+		.note {
+			top: 70%;
+		}
+		.envelope {
+			top: 30%;
+		}
+		.snapshot {
+			top: 0;
+			width: 30%;
+		}
+		.flap {
+			border-radius: 23px;
+		}
+		.tools {
+			margin: 0 0 14px;
+		}
+		#identity input,
+		.ask textarea {
+			font-size: 16px;
+		}
+		#composer {
+			padding: 16px 14px 13px;
+		}
+		.bottom {
+			gap: 0;
+		}
+		.bottom button {
+			padding: 9px;
+		}
+		.bottom button span {
+			display: none;
+		}
+		.bottom .primary {
+			padding: 10px 14px;
+		}
+		.ask textarea {
+			min-height: 172px;
+		}
+		.meta {
+			align-items: start;
+			flex-direction: column;
+			gap: 3px;
+		}
+		.items {
+			gap: 10px;
+		}
+		.items :global(> div) {
+			width: 21%;
+		}
+	}
+</style>

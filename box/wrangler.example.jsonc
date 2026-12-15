@@ -1,0 +1,15 @@
+{
+	"name": "hurvin-inbox",
+	"main": "worker.mjs",
+	"compatibility_date": "2026-01-01",
+	"workers_dev": true,
+	"observability": { "enabled": false },
+	"r2_buckets": [{ "binding": "MEDIA", "bucket_name": "hurvin-inbox-media" }],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "hurvin-inbox",
+			"database_id": "REPLACE_WITH_D1_ID",
+		},
+	],
+}

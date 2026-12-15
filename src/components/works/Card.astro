@@ -5,109 +5,102 @@ import type { WorkEntry } from '../../types/work'
 import { render } from 'astro:content'
 import { Github } from 'lucide-astro'
 import ArticleCover from '../ArticleCover.astro'
+import Slide from './Slide.astro'
 
 interface Props {
 	work: WorkEntry
 }
 const { work } = Astro.props
-const { title, description, cover, repo_url, preview_url } = work.data
+const { title, description, cover, captions, repo_url, preview_url } = work.data
 const { Content } = await render(work)
 const shapes = [
-	{ kind: 'logo', w: 39, ratio: '1/1', top: 6 },
-	{ kind: 'photo', w: 50, ratio: '4/4.2', top: -1 },
-	{ kind: 'note', w: 41, ratio: '3/4', top: 4 },
-]
+	{
+		kind: 'logo',
+		label: '项目仓库',
+		caption: captions?.repo,
+		w: 39,
+		ratio: '1/1',
+		top: 6,
+	},
+	{
+		kind: 'photo',
+		label: '封面',
+		caption:
+			captions?.cover === undefined
+				? cover
+					? title
+					: undefined
+				: captions.cover,
+		w: 50,
+		ratio: '4/4.2',
+		top: -1,
+	},
+	{
+		kind: 'note',
+		label: '作品介绍',
+		caption: captions?.note,
+		w: 41,
+		ratio: '3/4',
+		top: 4,
+	},
+] as const
 ---
 
-<article class="deck" data-folder-deck aria-hidden="true">
-	{
-		shapes.map(({ kind, w, ratio, top }) => (
-			<div
-				class="item"
-				data-folder-item
-				data-w={w}
-				data-kind={kind}
-				style={`--top:${top}%;--width:${w}%;--ratio:${ratio}`}
-			>
-				<div class="frame" inert>
-					{kind === 'photo' && (
-						<figure class="photo">
-							{cover ? (
-								<ArticleCover src={cover} alt="" />
-							) : (
-								<span class="initial">{title.slice(0, 1)}</span>
-							)}
-						</figure>
-					)}
-					{kind === 'note' && (
-						<div
-							class="note"
-							tabindex="0"
-							data-lenis-prevent
-							aria-label={`${title} 作品介绍`}
-						>
-							<h2>{title}</h2>
-							<p class="summary">{description}</p>
-							<div class="prose work-prose">
-								<Content />
-							</div>
-							<p class="sources">
-								<a href={repo_url} target="_blank" rel="noopener noreferrer">
-									项目仓库 ↗
-								</a>
-								{preview_url && (
-									<a
-										href={preview_url}
-										target="_blank"
-										rel="noopener noreferrer"
-									>
-										在线演示 ↗
-									</a>
-								)}
-							</p>
+{
+	shapes.map(shape => {
+		const { kind } = shape
+		return (
+			<Slide {...shape} start={kind === 'photo'}>
+				{kind === 'photo' && (
+					<figure class="photo">
+						{cover ? (
+							<ArticleCover src={cover} alt="" />
+						) : (
+							<span class="initial">{title.slice(0, 1)}</span>
+						)}
+					</figure>
+				)}
+				{kind === 'note' && (
+					<div
+						class="note"
+						tabindex="0"
+						data-lenis-prevent
+						aria-label={`${title} 作品介绍`}
+					>
+						<h2>{title}</h2>
+						<p class="summary">{description}</p>
+						<div class="prose work-prose">
+							<Content />
 						</div>
-					)}
-					{kind === 'logo' && (
-						<a
-							class="logo"
-							href={repo_url}
-							target="_blank"
-							rel="noopener noreferrer"
-							aria-label={`打开 ${title} 项目仓库`}
-						>
-							<Github aria-hidden="true" />
-						</a>
-					)}
-				</div>
-			</div>
-		))
-	}
-</article>
+						<p class="sources">
+							<a href={repo_url} target="_blank" rel="noopener noreferrer">
+								项目仓库 ↗
+							</a>
+							{preview_url && (
+								<a href={preview_url} target="_blank" rel="noopener noreferrer">
+									在线演示 ↗
+								</a>
+							)}
+						</p>
+					</div>
+				)}
+				{kind === 'logo' && (
+					<a
+						class="logo"
+						href={repo_url}
+						target="_blank"
+						rel="noopener noreferrer"
+						aria-label={`打开 ${title} 项目仓库`}
+					>
+						<Github aria-hidden="true" />
+					</a>
+				)}
+			</Slide>
+		)
+	})
+}
 
 <style>
-	.deck {
-		--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-		position: absolute;
-		inset: 0;
-		z-index: 0;
-	}
-	.item {
-		position: absolute;
-		top: var(--top);
-		left: 50%;
-		width: var(--width);
-		margin-left: calc(var(--width) / -2);
-		aspect-ratio: var(--ratio);
-		min-width: 0;
-	}
-	.frame {
-		container-type: inline-size;
-		height: 100%;
-		width: 100%;
-		--pad: 3cqw;
-		--radius: 9cqw;
-		--lift: 0 2px 4px rgb(0 0 0 / 0.06), 0 8px 16px rgb(0 0 0 / 0.12);
-	}
 	.photo,
 	.note,
 	.logo {
@@ -121,6 +114,7 @@ const shapes = [
 		transition: border-radius 450ms var(--ease-in-out);
 	}
 	.photo {
+		background: white;
 		padding: var(--pad);
 	}
 	.photo :global(picture),
@@ -142,23 +136,7 @@ const shapes = [
 		background: linear-gradient(135deg, #9ed9ff, #2170de 50%, #5949ae);
 	}
 
-	/* Keep the physical cards intact during the entire flight. Only the
-	   corner radius and the centre note's scrolling change on stage. */
-	.is-scaled .frame {
-		--radius: 3.5cqw;
-		--lift: 0 1px 3px rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-	}
-	.is-scaled .item {
-		pointer-events: auto;
-		cursor: pointer;
-	}
-	.is-scaled .item[data-active] {
-		cursor: default;
-	}
-	.is-scaled .item:not([data-active]) .frame {
-		pointer-events: none;
-	}
-	.is-scaled .item[data-active] .note {
+	:global(.is-scaled [data-active]) .note {
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scrollbar-width: none;
@@ -213,7 +191,10 @@ const shapes = [
 		stroke-width: 1.6;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.frame * {
+		.photo :global(img),
+		.photo,
+		.note,
+		.logo {
 			transition: none !important;
 		}
 	}

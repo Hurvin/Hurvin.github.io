@@ -4,6 +4,7 @@
  * come from the original. The full-viewport carousel uses the original stage geometry.
  */
 import { animate, hover } from 'motion'
+import { FOLDER_PREVIEW_COUNT as previewCount } from '../consts'
 import { pauseSmoothScroll } from './smooth-scroll'
 
 export function initializeFolders() {
@@ -12,11 +13,22 @@ export function initializeFolders() {
 	)
 	if (!dialog) return
 	const overlay = dialog
+	const kind = overlay.dataset.folderStage!
+	const media = kind !== 'work'
+	const unitLabel =
+		kind === 'album' ? '张照片' : kind === 'playlist' ? '首歌' : '项'
+	const playlistLink = overlay.querySelector<HTMLAnchorElement>(
+		'[data-playlist-link]',
+	)
+	const captionBox = overlay.querySelector<HTMLElement>('.stage-caption')!
+	const caption = captionBox.querySelector<HTMLAnchorElement>('[data-caption]')!
+	const credit = captionBox.querySelector<HTMLElement>('[data-credit]')!
+	const previous = overlay.querySelector<HTMLButtonElement>('[data-prev]')!
+	const nextButton = overlay.querySelector<HTMLButtonElement>('[data-next]')!
 	const title = overlay.querySelector<HTMLElement>('.fstage-title')!
 	const meta = overlay.querySelector<HTMLElement>('.fstage-meta')!
 	const status = overlay.querySelector<HTMLElement>('[data-stage-status]')!
 	const closeButton = overlay.querySelector<HTMLButtonElement>('.fstage-close')!
-	const spread = 14
 	const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 	const instant = { duration: 0 } as const
 	const spring = <T extends object>(s: T) => (reduced ? instant : s)
@@ -52,6 +64,7 @@ export function initializeFolders() {
 		flap: HTMLElement
 		items: HTMLElement[]
 		offset: (i: number) => number
+		spread: number
 		deck: HTMLElement
 		trigger: HTMLButtonElement
 		closedPct: (i: number) => {
@@ -66,6 +79,15 @@ export function initializeFolders() {
 	}
 
 	const controllers = new Map<string, Controller>()
+
+	let wheel:
+		| {
+				time: number
+				distance: number
+				axis: 'x' | 'y'
+				action: 'pending' | 'reading' | 'stepped'
+		  }
+		| undefined
 
 	let stage: {
 		slug: string
@@ -91,16 +113,27 @@ export function initializeFolders() {
 		const items = [
 			...folder.querySelectorAll<HTMLElement>('[data-folder-item]'),
 		]
-		const mid = (items.length - 1) / 2
-		const offset = (i: number) => i - mid
+		if (!items.length) return
+		// Fan at most five prints out of the folder. Keep the first photo
+		// on top, then alternate left and right in the original list order.
+		const count = media ? Math.min(items.length, previewCount) : items.length
+		const previews = items.slice(0, count)
+		items.slice(count).forEach(item => item.setAttribute('data-stacked', ''))
+		const mid = (count - 1) / 2
+		const offset = (i: number) => {
+			if (!media) return i - mid
+			if (i >= count) return 0
+			return Math.ceil(i / 2) * (i % 2 ? -1 : 1) + Math.ceil(mid) - mid
+		}
 
 		/* Fanned out, the stack should just about span the folder. Cards are mixed
        widths, so the track is budgeted in folder-% off the widest card, then
        converted per card - translate percentages resolve against the element's
        own width, so an identical offset moves a narrow card further. */
-		const gaps = Math.max(items.length - 1, 1)
+		const gaps = Math.max(count - 1, 1)
 		const widthOf = (el: HTMLElement) => Number(el.dataset.w) || 36
-		const step = (100 - Math.max(...items.map(widthOf))) / gaps
+		const step = (100 - Math.max(...items.slice(0, count).map(widthOf))) / gaps
+		const spread = Math.min(14, step * 0.77)
 		const toEl = (i: number, folderPct: number) =>
 			`${(folderPct / widthOf(items[i]!)) * 100}%`
 
@@ -109,9 +142,9 @@ export function initializeFolders() {
 
 		// Centre card sits on top of the stack, the rest tuck behind it.
 		const naturalZ = (i: number) =>
-			items.length - Math.round(Math.abs(offset(i)))
+			media ? items.length - i : items.length - Math.round(Math.abs(offset(i)))
 		const restack = () =>
-			items.forEach((item, i) => {
+			previews.forEach((item, i) => {
 				item.style.zIndex = String(
 					i === focused ? items.length + 1 : naturalZ(i),
 				)
@@ -123,11 +156,11 @@ export function initializeFolders() {
 			y: '0%',
 			rotate: closedRotate(i),
 			scale: 1,
-			opacity: 1,
+			opacity: i < count ? 1 : 0,
 		})
 
 		const positionOf = (i: number) => {
-			if (!expanded) return closedPct(i)
+			if (!expanded || i >= count) return closedPct(i)
 			/* The singled-out card straightens up and rises, the way you'd pull one
          print out of a fanned stack to look at it; the rest lean away. */
 			const isFocus = i === focused
@@ -135,7 +168,8 @@ export function initializeFolders() {
 			return {
 				x: toEl(
 					i,
-					offset(i) * step + (yields ? Math.sign(i - focused!) * PUSH : 0),
+					offset(i) * step +
+						(yields ? Math.sign(offset(i) - offset(focused!)) * PUSH : 0),
 				),
 				y: isFocus ? '-34%' : '-24%',
 				rotate: isFocus ? 0 : offset(i) * (11 / gaps),
@@ -144,7 +178,7 @@ export function initializeFolders() {
 		}
 
 		const apply = (s: object, stagger = 0) =>
-			items.forEach((item, i) =>
+			previews.forEach((item, i) =>
 				animate(item, positionOf(i), {
 					...s,
 					delay: reduced ? 0 : Math.abs(offset(i)) * stagger,
@@ -173,6 +207,7 @@ export function initializeFolders() {
 			flap,
 			items,
 			offset,
+			spread,
 			deck,
 			trigger,
 			closedPct,
@@ -198,7 +233,7 @@ export function initializeFolders() {
 		/* Whichever card was singled out last keeps the top of the stack until
        another takes it. Dropping it back on pointer-out would flick it behind
        its neighbours halfway through settling. */
-		items.forEach((item, i) =>
+		previews.forEach((item, i) =>
 			hover(item, () => {
 				if (stage) return
 				focused = i
@@ -245,16 +280,58 @@ export function initializeFolders() {
 	function render(opts: object, stagger = 0) {
 		if (!stage) return
 		const { slides, active, base } = stage
-		const unit = Math.min(innerWidth * 0.46, innerHeight * 0.52)
+		const current = slides[active]!
+		const { label, artist, captionTitle } = current.dataset
+		const availableHeight = Math.max(
+			96,
+			innerHeight - (captionTitle ? 164 : 112),
+		)
+		const unit = Math.min(
+			innerWidth * 0.46,
+			innerHeight * 0.52,
+			availableHeight,
+		)
+		const position = `${active + 1} / ${slides.length}`
+		status.textContent = [position, captionTitle || label, artist]
+			.filter(Boolean)
+			.join(' · ')
+		const link = current.querySelector<HTMLAnchorElement>('.frame > a[href]')
+		// Keep arrow keys working when the focused control loses its target.
+		if (
+			(document.activeElement === previous && active === 0) ||
+			(document.activeElement === nextButton && active === slides.length - 1) ||
+			(document.activeElement === caption && (!link || !captionTitle))
+		)
+			closeButton.focus({ preventScroll: true })
+		captionBox.hidden = !captionTitle
+		if (captionTitle && link) caption.href = link.href
+		else caption.removeAttribute('href')
+		caption.textContent = captionTitle ?? ''
+		caption.title = captionTitle ?? ''
+		credit.textContent = captionTitle
+			? [artist, position].filter(Boolean).join(' · ')
+			: ''
+		previous.disabled = active === 0
+		nextButton.disabled = active === slides.length - 1
 
 		/* An article at centre gets a bigger budget than a picture - it's being
        read, not looked at. Same card, just allowed more of the screen. */
 		const fit = (i: number) => {
 			const item = slides[i]!
+			if (media && i === active) {
+				const photo = kind === 'album'
+				const width =
+					innerWidth * (innerWidth <= 600 ? 0.76 : photo ? 0.6 : 0.46)
+				const height = Math.min(
+					innerHeight * (photo ? 0.72 : 0.58),
+					availableHeight,
+				)
+				return Math.min(width / item.offsetWidth, height / item.offsetHeight)
+			}
 			if (i === active && item.dataset.kind === 'note')
 				return Math.min(
 					(innerWidth * 0.6) / item.offsetWidth,
-					(innerHeight * 0.82) / item.offsetHeight,
+					Math.min(innerHeight * 0.82, availableHeight) / item.offsetHeight,
 				)
 			const s = unit / Math.max(item.offsetWidth, item.offsetHeight)
 			return i === active ? s : s * SIDE
@@ -265,12 +342,35 @@ export function initializeFolders() {
 		const halfCentre = (fit(active) * slides[active]!.offsetWidth) / 2
 		const reach = halfCentre + unit * GAP + (unit * SIDE) / 2
 
+		// A long playlist needs only the neighbours that can reach the viewport.
+		const radius = Math.max(
+			previewCount - 1,
+			Math.ceil(innerWidth / (2 * unit * (SIDE + GAP))) + 1,
+		)
+
 		slides.forEach((item, i) => {
 			const d = i - active
+			const parked = item.hasAttribute('data-stacked')
+			if (Math.abs(d) > radius) {
+				if (!parked) item.setAttribute('data-stacked', '')
+				return
+			}
+			if (parked) {
+				item.removeAttribute('data-stacked')
+				const cover = item.querySelector<HTMLImageElement>(
+					'img[data-cover-src]',
+				)
+				if (cover?.dataset.coverSrc) {
+					cover.src = cover.dataset.coverSrc
+					delete cover.dataset.coverSrc
+				}
+			}
+			if (media && Math.abs(d) <= 1) {
+				const img = item.querySelector('img')
+				if (img) img.sizes = '(max-width: 600px) 76vw, 60vw'
+			}
 			item.toggleAttribute('data-active', d === 0)
 			item.querySelector<HTMLElement>('.frame')!.inert = d !== 0
-			if (!d)
-				status.textContent = `${active + 1} / ${slides.length} · ${item.dataset.kind === 'note' ? '作品介绍' : item.dataset.kind === 'photo' ? '封面' : '项目仓库'}`
 
 			const x =
 				d === 0
@@ -287,12 +387,17 @@ export function initializeFolders() {
 					rotate: d === 0 ? 0 : tilt(i),
 					opacity: Math.max(0.3, 1 - Math.abs(d) * 0.16),
 				},
-				{ ...opts, delay: reduced ? 0 : Math.abs(d) * stagger },
+				parked
+					? instant
+					: {
+							...opts,
+							delay: reduced ? 0 : Math.min(3, Math.abs(d)) * stagger,
+						},
 			)
 		})
 	}
 
-	const urlFor = (slug: string) => `#work=${encodeURIComponent(slug)}`
+	const urlFor = (slug: string) => `#${kind}=${encodeURIComponent(slug)}`
 	const currentSlug = () =>
 		[...controllers.keys()].find(slug => location.hash === urlFor(slug))
 
@@ -300,12 +405,22 @@ export function initializeFolders() {
 		const c = controllers.get(slug)
 		if (!c || stage) return
 		// Start at the front cover. The note and source follow it on the rail.
-		const cover = c.items.findIndex(item => item.dataset.kind === 'photo')
+		const cover = Math.max(
+			0,
+			c.items.findIndex(item => item.hasAttribute('data-start')),
+		)
 		const slides = [...c.items.slice(cover), ...c.items.slice(0, cover)]
+		wheel = undefined
 		stage = { slug, c, slides, active: 0, base: [], closing: false }
 		if (push) history.pushState({ folder: slug }, '', urlFor(slug))
 		title.textContent = c.folder.dataset.title ?? ''
-		meta.textContent = `${slides.length} 项`
+		meta.textContent = `${slides.length} ${unitLabel}`
+		if (playlistLink) {
+			const url = c.folder.dataset.shareUrl
+			playlistLink.hidden = !url
+			if (url) playlistLink.href = url
+			else playlistLink.removeAttribute('href')
+		}
 
 		pauseSmoothScroll(true)
 		const gutter = innerWidth - document.documentElement.clientWidth
@@ -323,7 +438,7 @@ export function initializeFolders() {
        exactly its current pose: the computed matrix is that pose, whatever
        hover state the click interrupted. Same visual, new units - so the
        springs launch from where the cards actually are. */
-		c.items.forEach(item => {
+		c.items.slice(0, previewCount).forEach(item => {
 			const m = new DOMMatrix(getComputedStyle(item).transform)
 			animate(
 				item,
@@ -359,23 +474,28 @@ export function initializeFolders() {
        reads if the cards are already home. */
 		const w = c.wrap.offsetWidth
 		await Promise.all(
-			c.items.map(
-				(item, i) =>
-					animate(
-						item,
-						{
-							x: ((c.offset(i) * spread) / 100) * w,
-							y: 0,
-							rotate: c.closedRotate(i),
-							scale: 1,
-							opacity: 1,
-						},
-						{
-							...spring(homeSpring),
-							delay: reduced ? 0 : Math.abs(c.offset(i)) * 0.03,
-						},
-					).finished,
-			),
+			c.items.map((item, i) => {
+				if (item.hasAttribute('data-stacked')) {
+					if (i >= previewCount) return undefined
+					// Rebuild the preview stack as a distant song flies home.
+					item.removeAttribute('data-stacked')
+					animate(item, { ...c.closedPct(i), opacity: 0 }, instant)
+				}
+				return animate(
+					item,
+					{
+						x: ((c.offset(i) * c.spread) / 100) * w,
+						y: 0,
+						rotate: c.closedRotate(i),
+						scale: 1,
+						opacity: c.closedPct(i).opacity,
+					},
+					{
+						...spring(homeSpring),
+						delay: reduced ? 0 : Math.abs(c.offset(i)) * 0.03,
+					},
+				).finished
+			}),
 		)
 
 		await animate(c.flap, { rotateX: 0, opacity: 1 }, spring(shutSpring))
@@ -386,7 +506,10 @@ export function initializeFolders() {
        top of the pile, the way a real folder remembers what you last pulled
        out. Reordering here was a visible z-snap the instant they landed. */
 		c.deactivate()
-		c.items.forEach((item, i) => animate(item, c.closedPct(i), instant))
+		c.items.forEach((item, i) => {
+			item.toggleAttribute('data-stacked', i >= previewCount)
+			if (i < previewCount) animate(item, c.closedPct(i), instant)
+		})
 
 		c.deck.setAttribute('aria-hidden', 'true')
 		const note = c.deck.querySelector<HTMLElement>('.note')
@@ -433,7 +556,13 @@ export function initializeFolders() {
 	})
 	closeButton.addEventListener('click', requestClose)
 
+	let swiped = false
 	overlay.addEventListener('click', event => {
+		if (swiped && event.detail) {
+			event.preventDefault()
+			swiped = false
+			return
+		}
 		if (!stage || stage.closing || !(event.target instanceof Element)) return
 		const hit = event.target.closest<HTMLElement>('[data-folder-item]')
 		if (hit) {
@@ -458,23 +587,76 @@ export function initializeFolders() {
 		placeOrigin()
 		render(instant)
 	})
-	let touch: Touch | undefined
-	overlay.addEventListener(
-		'touchstart',
-		e => {
-			touch = e.touches.length === 1 ? e.touches[0] : undefined
-		},
-		{ passive: true },
-	)
-	overlay.addEventListener('touchend', e => {
-		const end = e.changedTouches[0]
-		if (!touch || !end || !stage) return
-		const dx = end.clientX - touch.clientX
-		const dy = end.clientY - touch.clientY
-		if (Math.abs(dx) > Math.max(60, Math.abs(dy) * 2))
-			go(stage.active + (dx > 0 ? -1 : 1))
-		touch = undefined
+	// Let vertical scrolling and pinch zoom stay native. A horizontal drag
+	// across a linked cover must not also open the song in a new tab.
+	let pointer: PointerEvent | undefined
+	overlay.addEventListener('pointerdown', e => {
+		swiped = false
+		pointer =
+			e.isPrimary && e.button === 0 && (media || e.pointerType !== 'mouse')
+				? e
+				: undefined
 	})
+	overlay.addEventListener('pointercancel', () => {
+		pointer = undefined
+	})
+	overlay.addEventListener('pointerup', e => {
+		if (!pointer || e.pointerId !== pointer.pointerId || !stage) return
+		const dx = e.clientX - pointer.clientX
+		const dy = e.clientY - pointer.clientY
+		pointer = undefined
+		if (Math.abs(dx) > Math.max(42, Math.abs(dy) * 1.6)) {
+			swiped = true
+			go(stage.active + (dx > 0 ? -1 : 1))
+		}
+	})
+	// One step per wheel gesture. Keep the momentum of a long scroll inside
+	// the note even if it reaches an edge, or off a newly arrived slide.
+	overlay.addEventListener(
+		'wheel',
+		e => {
+			if (!stage || stage.closing || e.ctrlKey || e.metaKey) return
+			const axis = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? 'x' : 'y'
+			const unit =
+				e.deltaMode === WheelEvent.DOM_DELTA_LINE
+					? 16
+					: e.deltaMode === WheelEvent.DOM_DELTA_PAGE
+						? innerHeight
+						: 1
+			const delta = (axis === 'x' ? e.deltaX : e.deltaY) * unit
+			if (!delta) return
+			const note =
+				axis === 'y' && e.target instanceof Element
+					? e.target.closest<HTMLElement>('[data-active] .note')
+					: null
+			if (
+				!wheel ||
+				e.timeStamp - wheel.time > 140 ||
+				(wheel.distance * delta < 0 && wheel.axis === axis)
+			) {
+				const reading =
+					note &&
+					(delta < 0
+						? note.scrollTop > 1
+						: note.scrollTop + note.clientHeight < note.scrollHeight - 1)
+				wheel = {
+					time: e.timeStamp,
+					distance: 0,
+					axis,
+					action: reading ? 'reading' : 'pending',
+				}
+			}
+			wheel.time = e.timeStamp
+			if (wheel.axis === axis) wheel.distance += delta
+			if (wheel.action === 'reading' && note) return
+			e.preventDefault()
+			if (wheel.action === 'pending' && Math.abs(wheel.distance) >= 32) {
+				wheel.action = 'stepped'
+				go(stage.active + Math.sign(wheel.distance))
+			}
+		},
+		{ passive: false },
+	)
 	function syncHistory() {
 		const slug = currentSlug()
 		if (stage && slug !== stage.slug) void closeStage()

@@ -1,6 +1,7 @@
 ---
 import type { ArticleEntry } from '../types/article'
 import blogConfig from '../../blog.config'
+import avatar from '../assets/hurvin-avatar.jpg'
 import ArticleCard from './ArticleCard.astro'
 import Pagination from './Pagination.astro'
 
@@ -29,6 +30,13 @@ const { articles, currentPage, totalPages } = Astro.props
 			aria-labelledby="site-introduction"
 			data-scroll-hero
 		>
+			<img
+				class="hero-avatar"
+				src={avatar.src}
+				width="52"
+				height="52"
+				alt="Hurvin 的黑猫头像"
+			/>
 			<p>{blogConfig.theme.content.hero.title}</p>
 			<h1 id="site-introduction">
 				{blogConfig.theme.content.hero.description}
@@ -65,13 +73,26 @@ const { articles, currentPage, totalPages } = Astro.props
 
 <style>
 	.home-hero {
+		--hero-padding: 160px;
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
-		gap: 6px;
 		margin-top: 56px;
-		padding-block: 160px;
+		/* Split the avatar and gap across both sides to keep the works in place. */
+		padding-block: calc(var(--hero-padding) - 34px);
 		white-space: pre-wrap;
+	}
+	.hero-avatar {
+		display: block;
+		width: 52px;
+		height: 52px;
+		margin-bottom: 16px;
+		border: 3px solid white;
+		border-radius: 8px;
+		box-shadow:
+			0 1px 3px rgb(0 0 0 / 0.1),
+			0 1px 2px -1px rgb(0 0 0 / 0.1);
+		rotate: -2deg;
 	}
 	.home-hero p,
 	.home-hero h1 {
@@ -84,7 +105,7 @@ const { articles, currentPage, totalPages } = Astro.props
 		line-height: normal;
 	}
 	.home-hero h1 {
-		margin-top: 0;
+		margin-top: 6px;
 		font-size: var(--font-size-large);
 		font-weight: 400;
 		line-height: normal;
@@ -97,7 +118,7 @@ const { articles, currentPage, totalPages } = Astro.props
 	}
 	@media (max-width: 600px) {
 		.home-hero {
-			padding-block: clamp(72px, 13svh, 132px);
+			--hero-padding: clamp(72px, 13svh, 132px);
 		}
 	}
 	@supports (animation-timeline: scroll()) {

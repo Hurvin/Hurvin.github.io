@@ -1,0 +1,70 @@
+---
+interface Props {
+	kind: 'photo' | 'track' | 'note' | 'logo'
+	w: number
+	ratio: string
+	top: number
+	label: string
+	caption?: string | null | undefined
+	artist?: string | undefined
+	start?: boolean
+}
+const { kind, w, ratio, top, label, caption, artist, start } = Astro.props
+---
+
+<div
+	class="item"
+	data-folder-item
+	data-w={w}
+	data-kind={kind}
+	data-label={label}
+	data-caption-title={caption || undefined}
+	data-artist={artist}
+	data-start={start || undefined}
+	style={`--top:${top}%;--width:${w}%;--ratio:${ratio}`}
+>
+	<div class="frame" inert><slot /></div>
+</div>
+
+<style>
+	.item {
+		position: absolute;
+		top: var(--top);
+		left: 50%;
+		width: var(--width);
+		margin-left: calc(var(--width) / -2);
+		aspect-ratio: var(--ratio);
+		min-width: 0;
+	}
+	.item[data-stacked] {
+		pointer-events: none;
+	}
+	/* Leave the outer box measurable, but defer lazy images off the rail. */
+	.item[data-stacked] .frame {
+		display: none;
+	}
+	.frame {
+		container-type: inline-size;
+		height: 100%;
+		width: 100%;
+		--pad: 3cqw;
+		--radius: 9cqw;
+		--lift: 0 2px 4px rgb(0 0 0 / 0.06), 0 8px 16px rgb(0 0 0 / 0.12);
+	}
+	/* Keep the physical cards intact during the entire flight. Only the
+	   corner radius and the centre note's scrolling change on stage. */
+	:global(.is-scaled) .frame {
+		--radius: 3.5cqw;
+		--lift: 0 1px 3px rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+	}
+	:global(.is-scaled) .item {
+		pointer-events: auto;
+		cursor: pointer;
+	}
+	:global(.is-scaled) .item[data-active] {
+		cursor: default;
+	}
+	:global(.is-scaled) .item:not([data-active]) .frame {
+		pointer-events: none;
+	}
+</style>

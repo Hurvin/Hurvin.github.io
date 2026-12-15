@@ -72,6 +72,8 @@ const articles = defineCollection({
 		}),
 })
 
+const optionalTitle = z.string().trim().nullish()
+
 const works = defineCollection({
 	loader: glob({ base: './content/works', pattern: '**/*.md' }),
 	schema: ({ image }) =>
@@ -100,6 +102,80 @@ const works = defineCollection({
 					.optional(),
 			),
 			badge: z.string().optional(),
+			captions: z
+				.object({
+					cover: optionalTitle,
+					note: optionalTitle,
+					repo: optionalTitle,
+				})
+				.optional(),
+			draft: z.boolean().default(false),
+		}),
+})
+
+const mediaFolder = z.object({
+	title: z.string().trim().min(1),
+	draft: z.boolean().default(false),
+})
+
+const shareUrl = z.preprocess(
+	value => (value === '' || value === null ? undefined : value),
+	z.url({ protocol: /^https?$/ }).optional(),
+)
+
+const albums = defineCollection({
+	loader: glob({ base: './content/albums', pattern: '**/*.yaml' }),
+	schema: ({ image }) =>
+		mediaFolder.extend({
+			photos: z
+				.array(
+					z.object({
+						src: image(),
+						alt: z.string().trim().min(1),
+						title: optionalTitle,
+					}),
+				)
+				.min(1),
+		}),
+})
+
+const playlists = defineCollection({
+	loader: glob({ base: './content/playlists', pattern: '**/*.yaml' }),
+	schema: ({ image }) =>
+		mediaFolder.extend({
+			share_url: shareUrl,
+			tracks: z
+				.array(
+					z.object({
+						title: optionalTitle,
+						artist: z.string().trim().min(1),
+						cover: z.union([
+							z
+								.string()
+								.regex(
+									/^https:\/\/y\.gtimg\.cn\/music\/photo_new\/T002R500x500M000[a-zA-Z0-9]{14}\.jpg$/,
+								),
+							image(),
+						]),
+						share_url: shareUrl,
+					}),
+				)
+				.min(1),
+		}),
+})
+
+const events = defineCollection({
+	loader: glob({ base: './content/events', pattern: '**/*.md' }),
+	schema: ({ image }) =>
+		z.object({
+			title: z.string().trim().min(1),
+			date: articleDate,
+			location: z.string().optional(),
+			photos: z
+				.array(
+					z.object({ src: image(), alt: z.string(), title: optionalTitle }),
+				)
+				.default([]),
 			draft: z.boolean().default(false),
 		}),
 })
@@ -107,13 +183,21 @@ const works = defineCollection({
 const pages = defineCollection({
 	loader: glob({
 		base: './content',
-		pattern: ['**/*.md', '!posts/**', '!works/**'],
+		pattern: [
+			'**/*.md',
+			'!posts/**',
+			'!works/**',
+			'!events/**',
+			'!albums/**',
+			'!playlists/**',
+		],
 	}),
 	schema: z.object({
 		title: z.string().min(1),
 		description: z.string().min(1),
 		comment: z.boolean().optional(),
+		gallery: z.enum(['albums', 'playlists']).optional(),
 	}),
 })
 
-export const collections = { articles, works, pages }
+export const collections = { articles, works, albums, playlists, events, pages }

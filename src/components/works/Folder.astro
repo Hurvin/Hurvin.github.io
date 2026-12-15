@@ -1,23 +1,30 @@
 ---
 /* Adapted from fayazara/portfolio-site-template, src/components/Folder.astro
  * (MIT, Fayaz Ahmed). See THIRD_PARTY_NOTICES.md for revision and changes. */
-import type { WorkEntry } from '../../types/work'
 import { ArrowUpRight } from 'lucide-astro'
-import Card from './Card.astro'
 
 interface Props {
-	work: WorkEntry
+	id: string
+	title: string
+	subtitle: string
+	label: string
+	shareUrl?: string | undefined
 }
 
-const { work } = Astro.props
-const { title, category } = work.data
-const fillId = `folder-${encodeURIComponent(work.id)}`
+const { id, title, subtitle, label, shareUrl } = Astro.props
+// SVG fragment URLs decode % escapes, including the slash in nested album IDs.
+const fillId = `folder-${encodeURIComponent(id).replaceAll('%', ':')}`
 const back = `M0,26 A26,26 0 0 1 26,0 L154,0 A26,26 0 0 1 180,26
   A34,34 0 0 0 214,60 L370,60 A30,30 0 0 1 400,90 L400,310
   A30,30 0 0 1 370,340 L30,340 A30,30 0 0 1 0,310 Z`
 ---
 
-<div class="folder" data-folder={work.id} data-title={title}>
+<div
+	class="folder"
+	data-folder={id}
+	data-title={title}
+	data-share-url={shareUrl}
+>
 	<div class="folder-wrap">
 		<svg viewBox="0 0 400 340" class="back" aria-hidden="true">
 			<defs>
@@ -29,17 +36,19 @@ const back = `M0,26 A26,26 0 0 1 26,0 L154,0 A26,26 0 0 1 180,26
 			<path d={back} fill={`url(#${fillId})`}></path>
 			<path d={back} fill="none" stroke="white" stroke-opacity="0.8"></path>
 		</svg>
-		<Card work={work} />
+		<article class="deck" data-folder-deck aria-hidden="true">
+			<slot />
+		</article>
 		<button
 			type="button"
 			data-folder-trigger
 			aria-haspopup="dialog"
-			aria-label={`打开作品「${title}」`}
+			aria-label={`打开${label}「${title}」`}
 		>
 			<span class="flap" data-folder-flap>
 				<span class="label">
 					<strong>{title}</strong>
-					<span>{category}</span>
+					<span>{subtitle}</span>
 				</span>
 				<ArrowUpRight size={16} strokeWidth={2.3} aria-hidden="true" />
 			</span>
@@ -48,6 +57,12 @@ const back = `M0,26 A26,26 0 0 1 26,0 L154,0 A26,26 0 0 1 180,26
 </div>
 
 <style>
+	.deck {
+		--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+	}
 	.folder-wrap {
 		--back-top: #f4f4f4;
 		--back-bottom: #e2e2e2;
@@ -76,9 +91,18 @@ const back = `M0,26 A26,26 0 0 1 26,0 L154,0 A26,26 0 0 1 180,26
 		inset: 0;
 		width: 100%;
 		height: 100%;
+		transition: opacity 240ms var(--ease-out, ease);
 		filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.06))
 			drop-shadow(0 6px 12px rgb(0 0 0 / 0.06))
 			drop-shadow(0 18px 32px rgb(0 0 0 / 0.07));
+	}
+	:global(.fstage.is-open:not([data-folder-stage='work'])) .back {
+		opacity: 0;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.back {
+			transition: none;
+		}
 	}
 	button {
 		position: absolute;

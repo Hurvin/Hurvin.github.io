@@ -10,7 +10,8 @@
 
 - [Folder.astro](https://github.com/fayazara/portfolio-site-template/blob/4ab50def06785c828cfdd7d12648b4cc7fcc073b/src/components/Folder.astro) 的 SVG 轮廓、磨砂翻盖、分层阴影、悬停扇开和 Motion 弹簧逻辑移植到 [Folder.astro](./src/components/works/Folder.astro) 和 [folders.ts](./src/utils/folders.ts)。
 - [Card.astro](https://github.com/fayazara/portfolio-site-template/blob/4ab50def06785c828cfdd7d12648b4cc7fcc073b/src/components/Card.astro) 的缩略图、手稿和图标按作品模型适配为 [Card.astro](./src/components/works/Card.astro) 内的封面、正文和仓库入口。
-- [WorkFolders.astro](./src/components/works/WorkFolders.astro) 在页面上沿用 Cupertino 的宽版布局。展开时使用 Fayaz 的全屏横向画廊、相邻卡片缩放和倾斜算法、标题和关闭控件。用原生对话框承载原来的文件夹和卡片，增加了触屏轻扫、焦点恢复和 Lenis 滚动隔离。仅引入 Motion 依赖，未导入 Fayaz 的整站布局、个人资料、示例集合、Tailwind 或部署配置。
+- [FolderGallery.astro](./src/components/works/FolderGallery.astro) 和 [Slide.astro](./src/components/works/Slide.astro) 让项目、摄影和音乐共用 Cupertino 宽版布局与 Fayaz 全屏横向画廊，保留相邻卡片缩放和倾斜算法、标题和关闭控件。用原生对话框承载原来的文件夹和卡片，增加了触屏轻扫、焦点恢复和 Lenis 滚动隔离。仅引入 Motion 依赖，未导入 Fayaz 的整站布局、个人资料、示例集合、Tailwind 或部署配置。
+- [HomeArticles.astro](./src/components/HomeArticles.astro) 的首页头像样式参考 [About.astro](https://github.com/fayazara/portfolio-site-template/blob/4ab50def06785c828cfdd7d12648b4cc7fcc073b/src/components/About.astro)，照片由 Hurvin 提供。
 
 ### MIT License
 
@@ -37,3 +38,7 @@ SOFTWARE.
 ## 作品及图形
 
 三项作品的介绍根据 Hurvin 公开仓库 [Window Docker](https://github.com/Hurvin/obsidian-window-docker)、[Cursor to Codex](https://github.com/Hurvin/cursor-to-codex)、[潮韵云脑](https://github.com/Hurvin/GEEKDAY) 的说明整理。每项作品都在 Markdown 中链接回原仓库。预览使用本地绘制的 SVG 封面和 H 图标，封面为概念插画。
+
+## 音乐
+
+「陈奕迅」的曲目及排序来自 [QQ 音乐歌单](https://y.qq.com/n/ryqq_v2/playlist/9806474459)。四个歌单中的单曲均链接到 QQ 音乐，专辑封面由 QQ 音乐图片服务提供，权利归各自权利人所有。本站不托管音频。

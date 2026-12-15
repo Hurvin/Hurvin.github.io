@@ -1,0 +1,14 @@
+CREATE TABLE IF NOT EXISTS questions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  digest TEXT NOT NULL UNIQUE,
+  message TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  reply TEXT,
+  answered INTEGER
+);
+CREATE TABLE IF NOT EXISTS quotas (
+  bucket TEXT PRIMARY KEY,
+  expires INTEGER NOT NULL,
+  hits INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS quotas_expires ON quotas(expires);

@@ -1,0 +1,387 @@
+---
+import PageHeading from '../PageHeading.astro'
+
+interface Props {
+	title: string
+	kind: 'work' | 'album' | 'playlist'
+	home?: boolean
+	empty: boolean
+	demo?: boolean
+}
+const { title, kind, home = false, empty, demo = false } = Astro.props
+const music = kind === 'playlist'
+---
+
+<section class:list={['page-shell', 'page-bottom', 'work-folders', { home }]}>
+	{home ? <slot name="heading" /> : <PageHeading title={title} />}
+	{
+		empty ? (
+			<div class="article-shell muted">
+				<slot name="empty" />
+			</div>
+		) : (
+			<div class="folder-grid">
+				<slot />
+			</div>
+		)
+	}
+	{
+		demo && (
+			<p class="demo-note">
+				本地预览 · {music ? '示例歌单' : '示例照片来自 Unsplash'}
+			</p>
+		)
+	}
+	<noscript>
+		<style is:inline>
+			.folder-grid {
+				display: none;
+			}
+		</style>
+		<slot name="fallback" />
+	</noscript>
+</section>
+
+<dialog
+	class="fstage"
+	data-folder-stage={kind}
+	data-lenis-prevent
+	aria-labelledby="stage-title"
+	aria-describedby="stage-meta"
+>
+	<header class="fstage-bar">
+		<div>
+			<p class="fstage-title" id="stage-title"></p>
+			<p class="fstage-meta" id="stage-meta"></p>
+		</div>
+		<div class="fstage-actions">
+			{
+				music && (
+					<a
+						data-playlist-link
+						hidden
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						打开歌单 ↗
+					</a>
+				)
+			}
+			<button
+				type="button"
+				class="fstage-close"
+				autofocus
+				aria-label={music
+					? '关闭歌单'
+					: kind === 'album'
+						? '关闭相册'
+						: '关闭作品详情'}
+			>
+				<svg
+					viewBox="0 0 16 16"
+					width="16"
+					height="16"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.5"
+					aria-hidden="true"
+				>
+					<path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round"></path>
+				</svg>
+			</button>
+		</div>
+	</header>
+	<div class="fstage-hint">
+		<button type="button" data-prev aria-label={music ? '上一首' : '上一张'}
+			>←</button
+		>
+		<div class="stage-caption" hidden>
+			<a data-caption target="_blank" rel="noopener noreferrer"></a>
+			<span data-credit></span>
+		</div>
+		<button type="button" data-next aria-label={music ? '下一首' : '下一张'}
+			>→</button
+		>
+	</div>
+	<span class="sr-only" aria-live="polite" data-stage-status></span>
+</dialog>
+
+<style>
+	/* The 3D flap projects beyond the viewport during rotation. Clip only
+	   at the viewport-wide main, keeping the fan and its shadows intact. */
+	:global(#main-content):has(.work-folders) {
+		overflow-x: clip;
+	}
+
+	.demo-note {
+		margin: 2.5rem 0 0;
+		color: var(--color-text-secondary);
+		font-size: var(--font-size-label);
+		text-align: center;
+	}
+	.folder-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 52px 32px;
+		margin-top: 60px;
+	}
+	.home .folder-grid {
+		margin-top: 26px;
+	}
+	@media (min-width: 601px) and (max-width: 800px) {
+		.folder-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 48px 26px;
+		}
+	}
+	@media (max-width: 600px) {
+		.folder-grid {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 52px;
+			max-width: 366px;
+			margin-inline: auto;
+		}
+	}
+	:global(html.folder-open) {
+		overflow: hidden;
+		overscroll-behavior: none;
+	}
+
+	/* Keep Fayaz's type and neutral palette as the same cards move into the dialog. */
+	.folder-grid,
+	.fstage {
+		--stage-title: oklch(26.9% 0 none);
+		--stage-secondary: oklch(55.6% 0 none);
+		--stage-body: oklch(43.9% 0 none);
+		--stage-hint: oklch(70.8% 0 none);
+		font-family:
+			'SF Compact',
+			-apple-system,
+			BlinkMacSystemFont,
+			'Segoe UI',
+			Roboto,
+			Helvetica,
+			Arial,
+			sans-serif;
+		font-feature-settings: normal;
+		line-height: 1.5;
+	}
+	:global(.dark) .folder-grid,
+	:global(.dark) .fstage {
+		--stage-title: #f5f5f5;
+		--stage-secondary: #b4b4b4;
+		--stage-body: #ccc;
+		--stage-hint: #aaa;
+	}
+
+	/* Fayaz Folder.astro's viewport stage. The dialog keeps the background
+	   inert without introducing a new, width-constrained content panel. */
+	.fstage {
+		--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+		--scrim: rgb(250 250 250 / 0.86);
+		--stage-button: rgb(255 255 255 / 0.7);
+		position: fixed;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		max-width: none;
+		max-height: none;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		overflow: clip;
+		background: transparent;
+		overscroll-behavior: contain;
+		touch-action: pan-y pinch-zoom;
+	}
+	:global(.dark) .fstage {
+		--scrim: rgb(16 16 16 / 0.86);
+		--stage-button: rgb(55 55 55 / 0.8);
+	}
+	.fstage::backdrop {
+		background: transparent;
+	}
+	.fstage::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: var(--scrim);
+		-webkit-backdrop-filter: blur(24px) saturate(140%);
+		backdrop-filter: blur(24px) saturate(140%);
+	}
+	.fstage::before,
+	.fstage-bar,
+	.fstage-hint {
+		opacity: 0;
+		transition: opacity 240ms var(--ease-out);
+	}
+	.fstage.is-open::before,
+	.fstage.is-open .fstage-bar,
+	.fstage.is-open .fstage-hint {
+		opacity: 1;
+	}
+	.fstage-bar,
+	.fstage-hint {
+		z-index: 1;
+		pointer-events: none;
+	}
+	.fstage button {
+		pointer-events: auto;
+	}
+
+	.fstage-actions {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		flex: none;
+	}
+	.fstage a {
+		pointer-events: auto;
+		color: var(--stage-title);
+		font-size: 0.875rem;
+	}
+	.fstage a[href]:hover {
+		text-decoration: underline;
+	}
+	.fstage a[data-playlist-link] {
+		font-size: 0.8125rem;
+	}
+	.fstage-bar > div:first-child {
+		min-width: 0;
+	}
+	.fstage-title,
+	.stage-caption > * {
+		display: block;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+	.stage-caption {
+		pointer-events: auto;
+		text-align: center;
+		min-width: 0;
+		width: min(21rem, 100vw - 8rem);
+		color: var(--stage-secondary);
+		font-variant-numeric: tabular-nums;
+	}
+	.stage-caption a {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		text-wrap: balance;
+		font-weight: 500;
+	}
+	@media (max-height: 480px) {
+		.stage-caption a {
+			-webkit-line-clamp: 1;
+		}
+	}
+	.stage-caption a[href]::after {
+		content: ' ↗';
+		color: var(--stage-secondary);
+	}
+	.fstage .fstage-hint:has(.stage-caption:not([hidden])) {
+		align-items: center;
+		bottom: max(1.5rem, env(safe-area-inset-bottom));
+		gap: 0.5rem;
+	}
+	.fstage .fstage-hint:has(.stage-caption:not([hidden])) button {
+		justify-content: center;
+		font-size: 1.15rem;
+		color: var(--stage-secondary);
+		padding: 0;
+		margin: 0;
+	}
+	.fstage .fstage-hint button:disabled {
+		opacity: 0.3;
+		cursor: default;
+	}
+	.fstage-bar {
+		gap: 1rem;
+
+		position: absolute;
+		inset: 0 0 auto;
+		display: flex;
+		align-items: start;
+		justify-content: space-between;
+		padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem 1.5rem;
+	}
+	.fstage-title,
+	.fstage-meta {
+		margin: 0;
+	}
+	.fstage-title {
+		font-size: 0.875rem;
+		font-weight: 500;
+		color: var(--stage-title);
+	}
+	.fstage-meta {
+		margin-top: 0.125rem;
+		font-size: 0.75rem;
+		color: var(--stage-secondary);
+	}
+	.fstage button {
+		border: 0;
+		padding: 0;
+		cursor: pointer;
+		position: relative;
+	}
+	.fstage-close {
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		border-radius: 999px;
+		color: var(--stage-secondary);
+		background: var(--stage-button);
+		box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05);
+		transition:
+			color 160ms var(--ease-out),
+			transform 160ms var(--ease-out);
+	}
+	.fstage-close::after {
+		content: '';
+		position: absolute;
+		inset: -6px;
+	}
+	.fstage-close:active {
+		transform: scale(0.94);
+	}
+	.fstage-hint {
+		position: absolute;
+		inset: auto 0 max(1.75rem, env(safe-area-inset-bottom));
+		display: flex;
+		justify-content: center;
+		font-size: 0.75rem;
+		color: var(--stage-hint);
+	}
+	.fstage-hint button {
+		display: flex;
+		align-items: center;
+		width: 44px;
+		height: 44px;
+		margin-block: -13px;
+		color: inherit;
+		background: none;
+	}
+	.fstage-hint [data-prev] {
+		justify-content: end;
+		padding-right: 2px;
+	}
+	.fstage-hint [data-next] {
+		justify-content: start;
+		padding-left: 2px;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.fstage button:hover {
+			color: var(--stage-title);
+		}
+	}
+</style>
+
+<script>
+	import { initializeFolders } from '../../utils/folders'
+	initializeFolders()
+</script>

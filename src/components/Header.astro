@@ -13,6 +13,8 @@ const siteLogo =
 		? blogConfig.logo
 		: undefined
 const isNavGroup = (entry: NavEntry): entry is NavGroup => 'items' in entry
+const currentPage = (url: string) =>
+	Astro.url.pathname === url ? 'page' : undefined
 ---
 
 {
@@ -57,6 +59,7 @@ const isNavGroup = (entry: NavEntry): entry is NavGroup => 'items' in entry
 								{entry.items.map((item, itemIndex) => (
 									<a
 										href={item.url}
+										aria-current={currentPage(item.url)}
 										style={`--index:${itemIndex}`}
 										{...getFlaggedExternalLinkProps(item.external)}
 									>
@@ -71,6 +74,7 @@ const isNavGroup = (entry: NavEntry): entry is NavGroup => 'items' in entry
 					) : (
 						<a
 							href={entry.url}
+							aria-current={currentPage(entry.url)}
 							{...getFlaggedExternalLinkProps(entry.external)}
 						>
 							{entry.text}
@@ -102,9 +106,10 @@ const isNavGroup = (entry: NavEntry): entry is NavGroup => 'items' in entry
 		aria-hidden="true"
 		inert
 		data-mobile-menu
+		data-lenis-prevent
 	>
 		<nav class="page-shell mobile-menu-inner" aria-label="移动端导航">
-			<a href="/" style="--index:0">首页</a>
+			<a href="/" aria-current={currentPage('/')} style="--index:0">首页</a>
 			{
 				nav.map((entry, index) =>
 					isNavGroup(entry) ? (
@@ -128,6 +133,7 @@ const isNavGroup = (entry: NavEntry): entry is NavGroup => 'items' in entry
 								{entry.items.map((item, itemIndex) => (
 									<a
 										href={item.url}
+										aria-current={currentPage(item.url)}
 										style={`--index:${itemIndex}`}
 										{...getFlaggedExternalLinkProps(item.external)}
 									>
@@ -142,6 +148,7 @@ const isNavGroup = (entry: NavEntry): entry is NavGroup => 'items' in entry
 					) : (
 						<a
 							href={entry.url}
+							aria-current={currentPage(entry.url)}
 							style={`--index:${index + 1}`}
 							{...getFlaggedExternalLinkProps(entry.external)}
 						>
@@ -450,6 +457,8 @@ const isNavGroup = (entry: NavEntry): entry is NavGroup => 'items' in entry
 		text-decoration: none;
 	}
 	.desktop-nav > a:hover,
+	.site-header nav a[aria-current='page'],
+	.nav-dropdown:has([aria-current='page']) > button,
 	.nav-dropdown > button:hover,
 	.nav-dropdown:focus-within > button {
 		color: var(--color-text-secondary-hover);
@@ -679,6 +688,13 @@ const isNavGroup = (entry: NavEntry): entry is NavGroup => 'items' in entry
 			flex: none;
 			transform: translateY(50%);
 		}
+		@media (max-width: 370px) {
+			.mobile-group-panel a {
+				font-size: var(--font-size-small);
+				padding-inline: 3px;
+				gap: 3px;
+			}
+		}
 		.mobile-menu[aria-hidden='false'] .mobile-menu-inner > a,
 		.mobile-menu[aria-hidden='false'] .mobile-group-toggle {
 			transform: translateY(0);
@@ -715,6 +731,9 @@ const isNavGroup = (entry: NavEntry): entry is NavGroup => 'items' in entry
 		}
 		:global(.menu-open) .site-header {
 			height: var(--open-height, 100dvh);
+			max-height: 100dvh;
+			overflow-y: auto;
+			overscroll-behavior: contain;
 		}
 		:global(.menu-open) .brand {
 			transform: translateY(8px);

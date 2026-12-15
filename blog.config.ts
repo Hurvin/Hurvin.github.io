@@ -136,7 +136,7 @@ export default {
 		content: {
 			hero: {
 				title: '你好，我是 Hurvin。', // Home hero title / 首页首屏标题
-				description: '我做了一些小工具，方便写笔记、写代码和计划旅行。', // Home hero summary / 首页首屏副标题
+				description: '我在中山大学读本科，现居深圳，喜欢 AI、音乐和摄影。', // Home hero summary / 首页首屏副标题
 			},
 			// 首页文章卡片排除的分类：数组中的分类不出现在首页列表（含分页），
 			// 但归档、分类与标签页仍正常展示这些文章

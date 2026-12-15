@@ -6,3 +6,7 @@ node_modules/
 content/**/*.md
 public/feed.xsl
 pnpm-lock.yaml
+
+.studio/
+.wrangler/
+box/wrangler.jsonc

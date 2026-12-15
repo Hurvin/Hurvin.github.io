@@ -1,6 +1,10 @@
 # build output
 dist/
 
+# Local media examples are not Hurvin's photos or recommendations.
+content/albums/demo/
+content/playlists/demo/
+
 # generated types
 .astro/
 
@@ -34,3 +38,9 @@ pnpm-debug.log*
 # AI agent config (kept locally, not published)
 .agents/
 AGENTS.md
+
+.studio/
+.wrangler/
+.dev.vars*
+box/wrangler.jsonc
+*.sqlite*
