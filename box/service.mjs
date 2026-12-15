@@ -15,6 +15,28 @@ async function digest(value) {
 		),
 	)
 }
+// A retry after a lost response must recover the same receipt. The client sends
+// a new 256-bit random nonce per draft, never a code chosen by the visitor.
+async function receipt(secret, requestId) {
+	let bytes
+	if (requestId) {
+		const key = await crypto.subtle.importKey(
+			'raw',
+			encoder.encode(secret),
+			{ name: 'HMAC', hash: 'SHA-256' },
+			false,
+			['sign'],
+		)
+		bytes = new Uint8Array(
+			await crypto.subtle.sign(
+				'HMAC',
+				key,
+				encoder.encode(`receipt-v1:${requestId}`),
+			),
+		)
+	} else bytes = random(28)
+	return Array.from(bytes.subarray(0, 28), b => alphabet[b & 31]).join('')
+}
 async function cryptKey(secret) {
 	if (!/^[a-f0-9]{64}$/.test(secret)) throw new Error('Missing data key')
 	return crypto.subtle.importKey(
@@ -51,6 +73,7 @@ const error = (text, status = 400) => ({ status, body: { error: text } })
 const ok = body => ({ status: 200, body })
 async function view(key, row) {
 	const content = await open(key, row.message, `q:${row.digest}`)
+	delete content.fileRef
 	const reply = row.reply ? await open(key, row.reply, `r:${row.digest}`) : null
 	return { ...content, created: row.created, answered: row.answered, reply }
 }
@@ -96,21 +119,53 @@ export async function visitor(
 		if (invalid) return error(invalid)
 		if (files.length && !storage) return error('附件存储尚未配置。', 503)
 		const media = files.map(file => ({ type: file.type, size: file.size }))
-		// 28 independent 5-bit symbols. Plaintext codes are returned just once.
-		const code = Array.from(random(28), b => alphabet[b & 31]).join('')
+		const requestId = input?.requestId
+		if (
+			requestId != null &&
+			(typeof requestId !== 'string' || !/^[a-f0-9]{64}$/.test(requestId))
+		)
+			return error('发送标识无效，请刷新页面。')
+		const code = await receipt(secret, requestId)
 		const ref = await digest(code)
-		const ciphertext = await seal(key, { name, message, media }, `q:${ref}`)
+		const result = ok({ code: code.match(/.{4}/g).join('-') })
+		if (
+			requestId &&
+			(await db
+				.prepare('SELECT id FROM questions WHERE digest=?')
+				.bind(ref)
+				.first())
+		)
+			return result
+
+		// Concurrent attempts use independent object keys. Only the winning insert
+		// owns its files, so cleaning up a duplicate never deletes the original.
+		const fileRef = files.length ? encode(random(24)) : undefined
+		const ciphertext = await seal(
+			key,
+			{ name, message, media, fileRef },
+			`q:${ref}`,
+		)
+		let inserted
 		try {
-			await storeFiles(storage, key, ref, files)
-			await db
-				.prepare('INSERT INTO questions(digest,message,created) VALUES (?,?,?)')
+			await storeFiles(storage, key, fileRef, files)
+			inserted = await db
+				.prepare(
+					'INSERT INTO questions(digest,message,created) VALUES (?,?,?) ON CONFLICT(digest) DO NOTHING',
+				)
 				.bind(ref, ciphertext, Date.now())
 				.run()
 		} catch {
-			await removeFiles(storage, ref, files)
-			return error('附件或留言未能保存，请重试。', 503)
+			// A lost DB acknowledgment can follow a successful commit.
+			const saved = await db
+				.prepare('SELECT message FROM questions WHERE digest=?')
+				.bind(ref)
+				.first()
+			if (saved?.message !== ciphertext)
+				await removeFiles(storage, fileRef, files)
+			return saved ? result : error('附件或留言未能保存，请重试。', 503)
 		}
-		return ok({ code: code.match(/.{4}/g).join('-') })
+		if (!inserted.meta.changes) await removeFiles(storage, fileRef, files)
+		return result
 	}
 	const code =
 		typeof input?.code === 'string'
@@ -129,10 +184,18 @@ export async function visitor(
 		.bind(await digest(code))
 		.first()
 	if (!row) return missing
-	const content = await view(key, row)
-	return input.index === undefined
-		? ok(content)
-		: readFile(storage, key, row.digest, content.media, input.index)
+	if (input.index === undefined) return ok(await view(key, row))
+	return attachment(storage, key, row, input.index)
+}
+async function attachment(storage, key, row, index) {
+	const content = await open(key, row.message, `q:${row.digest}`)
+	return readFile(
+		storage,
+		key,
+		content.fileRef || row.digest,
+		content.media,
+		index,
+	)
 }
 export async function owner(db, secret, input, storage) {
 	const key = await cryptKey(secret)
@@ -157,10 +220,8 @@ export async function owner(db, secret, input, storage) {
 		.bind(input.id)
 		.first()
 	if (!row) return error('留言已删除，请刷新。', 404)
-	if (input.action === 'media') {
-		const content = await open(key, row.message, `q:${row.digest}`)
-		return readFile(storage, key, row.digest, content.media, input.index)
-	}
+	if (input.action === 'media')
+		return attachment(storage, key, row, input.index)
 	if (input.answered !== row.answered)
 		return error('回复已变动，请刷新后再试。', 409)
 	let result
@@ -187,7 +248,11 @@ export async function owner(db, secret, input, storage) {
 			.run()
 		if (result.meta.changes) {
 			const content = await open(key, row.message, `q:${row.digest}`)
-			await removeFiles(storage, row.digest, content.media || [])
+			await removeFiles(
+				storage,
+				content.fileRef || row.digest,
+				content.media || [],
+			)
 		}
 	} else return error('无效操作')
 	return result.meta.changes

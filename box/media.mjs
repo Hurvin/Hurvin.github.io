@@ -16,7 +16,11 @@ export function parseBody(op, type, body) {
 		return new Response(body, { headers: { 'Content-Type': type } })
 			.formData()
 			.then(form => ({
-				input: { name: form.get('name'), message: form.get('message') },
+				input: {
+					name: form.get('name'),
+					message: form.get('message'),
+					requestId: form.get('requestId'),
+				},
 				files: form.getAll('media'),
 			}))
 	}

@@ -10,7 +10,7 @@ import {
 } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { promisify } from 'node:util'
-import { ASK_ORIGIN } from '../box/config.mjs'
+import { ASK_ORIGIN, inboxRoutes } from '../box/config.mjs'
 import { owner, visitor } from '../box/service.mjs'
 import { ensure, local } from './library.mjs'
 import { connect } from './sqlite.mjs'
@@ -25,6 +25,8 @@ let store
 let secret
 let session
 let expires
+let routes = []
+let routeUntil = 0
 let attempts = 0
 let reset = 0
 function init() {
@@ -107,22 +109,40 @@ export async function inbox(input) {
 	const { action, before, id, reply, answered } = input
 	const params = { action, before, id, reply, answered, index: input.index }
 	if (input.online) {
-		ensure(/^https:\/\/[a-z0-9.-]+$/i.test(ASK_ORIGIN), '请先配置线上提问箱')
+		if (!routes.length || Date.now() > routeUntil) {
+			routes = await inboxRoutes()
+			routeUntil = Date.now() + 60000
+		}
+		ensure(
+			routes.length &&
+				routes.every(url => /^https:\/\/[a-z0-9.-]+$/i.test(url)),
+			'请先配置线上提问箱',
+		)
 		const token = readFileSync(
 			local(`${directory}/remote-token`),
 			'utf8',
 		).trim()
 		ensure(/^[a-f0-9]{64}$/.test(token), '请检查线上管理令牌')
-		const res = await fetch(`${ASK_ORIGIN}/owner`, {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${token}`,
-			},
-			redirect: 'error',
-			body: JSON.stringify(params),
-			signal: AbortSignal.timeout(15000),
-		})
+		const send = () =>
+			fetch(`${routes[0]}/owner`, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					Authorization: `Bearer ${token}`,
+				},
+				redirect: 'error',
+				body: JSON.stringify(params),
+				signal: AbortSignal.timeout(action === 'media' ? 35000 : 10000),
+			})
+		let res = await send().catch(() => null)
+		// A reply or deletion might have succeeded even if its response was lost.
+		if ((!res || res.status >= 500) && routes.length > 1) {
+			routes.reverse()
+			if (action === 'list' || action === 'media')
+				res = await send().catch(() => null)
+		}
+		ensure(res, '连接中断，请刷新收件箱确认最新状态。')
+
 		if (action === 'media' && res.ok) return res.blob()
 		const data = await res.json()
 		ensure(res.ok, data.error || '无法连接线上提问箱')

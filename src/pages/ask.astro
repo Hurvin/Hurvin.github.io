@@ -161,7 +161,10 @@ import Layout from '../layouts/Layout.astro'
 						<button type="button" class="link" id="clear">清除本次查询</button>
 					</article>
 				</form>
-				<p role="status" aria-live="polite" id="notice"></p>
+				<div class="feedback">
+					<p role="status" aria-live="polite" id="notice"></p>
+					<button id="stop" type="button" class="link" hidden>停止等待</button>
+				</div>
 			</div>
 		</div>
 		<dialog id="viewer">
@@ -172,13 +175,16 @@ import Layout from '../layouts/Layout.astro'
 </Layout>
 
 <script>
-	import { ASK_ORIGIN } from '../../box/config.mjs'
 	import { copyText } from '../utils/clipboard'
+	import {
+		available,
+		inboxRequest,
+		local,
+		prepareInbox,
+	} from '../utils/inbox-request'
 
 	const el = <T extends HTMLElement = HTMLElement>(id: string) =>
 		document.getElementById(id) as T
-	const local = ['localhost', '127.0.0.1'].includes(location.hostname)
-	const endpoint = local ? 'http://127.0.0.1:4323/api' : ASK_ORIGIN
 	const write = el<HTMLFormElement>('write-form')
 	const lookup = el<HTMLFormElement>('lookup-form')
 	const message = el<HTMLTextAreaElement>('question')
@@ -188,6 +194,15 @@ import Layout from '../layouts/Layout.astro'
 	const receipt = el('receipt')
 	const ticket = el('ticket')
 	const result = el('result')
+
+	for (const field of [nickname, message, code])
+		field.addEventListener(
+			'focus',
+			() => {
+				void prepareInbox()
+			},
+			{ once: true },
+		)
 
 	const files: File[] = []
 	const picker = el<HTMLInputElement>('photos')
@@ -199,6 +214,15 @@ import Layout from '../layouts/Layout.astro'
 	const received = el('received')
 	let loading: AbortController | undefined
 	let submitting = false
+	const stop = el<HTMLButtonElement>('stop')
+	let sending: AbortController | undefined
+	stop.onclick = () => sending?.abort()
+	let requestId = ''
+	function changed() {
+		requestId = ''
+	}
+	nickname.addEventListener('input', changed)
+	message.addEventListener('input', changed)
 	function resetItems(list: HTMLElement) {
 		viewer.close()
 		for (const item of list.querySelectorAll<HTMLElement>('[data-url]'))
@@ -253,6 +277,7 @@ import Layout from '../layouts/Layout.astro'
 		return item
 	}
 	function showFiles() {
+		changed()
 		resetItems(pending)
 		files.forEach((f, i) =>
 			pending.append(
@@ -322,6 +347,11 @@ import Layout from '../layouts/Layout.astro'
 	}
 	function form() {
 		const body = new FormData()
+		if (!requestId)
+			requestId = Array.from(crypto.getRandomValues(new Uint8Array(32)), v =>
+				v.toString(16).padStart(2, '0'),
+			).join('')
+		body.append('requestId', requestId)
 		body.append('name', nickname.value)
 		body.append('message', message.value)
 		for (const f of files) body.append('media', f, 'attachment')
@@ -332,18 +362,11 @@ import Layout from '../layouts/Layout.astro'
 		loading = controller
 		for (let index = 0; index < length; index++) {
 			try {
-				const response = await fetch(`${endpoint}/lookup`, {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({ code: value, index }),
-					signal: controller.signal,
-					cache: 'no-store',
-					credentials: 'omit',
-					redirect: 'error',
-					referrerPolicy: 'no-referrer',
-				})
-				if (!response.ok) throw new Error('附件未能加载')
-				const blob = await response.blob()
+				const { blob } = await inboxRequest(
+					{ code: value, index },
+					{ signal: controller.signal },
+				)
+				if (!blob) throw new Error('附件未能加载')
 				if (controller.signal.aborted) return
 				received.append(thumbnail(blob, index))
 			} catch {
@@ -376,7 +399,7 @@ import Layout from '../layouts/Layout.astro'
 		lookup.hidden = !read
 		write.hidden = read || !!ticket.textContent
 		receipt.hidden = read || !ticket.textContent
-		if (endpoint) notice.textContent = ''
+		if (available) notice.textContent = ''
 		if (read) code.focus()
 		else {
 			clearResult()
@@ -385,12 +408,13 @@ import Layout from '../layouts/Layout.astro'
 	}
 	function setBusy(busy: boolean) {
 		submitting = busy
+		stop.hidden = !busy
 		document.querySelectorAll<HTMLButtonElement>('.flap button').forEach(b => {
-			b.disabled = busy || (!endpoint && b.type === 'submit')
+			b.disabled = b !== stop && (busy || (!available && b.type === 'submit'))
 		})
 		for (const field of [message, nickname, code]) field.readOnly = busy
 	}
-	if (!endpoint) notice.textContent = '提问箱暂未开放。'
+	if (!available) notice.textContent = '提问箱暂未开放。'
 	setBusy(false)
 
 	message.addEventListener('input', count)
@@ -419,7 +443,7 @@ import Layout from '../layouts/Layout.astro'
 	}
 	async function submit(event: SubmitEvent) {
 		event.preventDefault()
-		if (!endpoint || submitting) return
+		if (!available || submitting) return
 		const reading = event.currentTarget === lookup
 		if (reading) clearResult()
 		if (reading ? !code.value.trim() : !message.value.trim() && !files.length) {
@@ -427,19 +451,26 @@ import Layout from '../layouts/Layout.astro'
 			return
 		}
 		setBusy(true)
-		notice.textContent = reading ? '正在查询…' : '正在发送…'
+		const controller = new AbortController()
+		sending = controller
+		const bytes = reading ? 0 : files.reduce((n, f) => n + f.size, 0)
+		notice.textContent = reading
+			? '正在查询…'
+			: bytes
+				? '正在发送留言和附件…'
+				: '正在发送…'
 		try {
-			const response = await fetch(endpoint + (reading ? '/lookup' : '/ask'), {
-				method: 'POST',
-				headers: reading ? { 'Content-Type': 'application/json' } : {},
-				credentials: 'omit',
-				cache: 'no-store',
-				redirect: 'error',
-				referrerPolicy: 'no-referrer',
-				signal: AbortSignal.timeout(90000),
-				body: reading ? JSON.stringify({ code: code.value }) : form(),
-			})
-			const data = await response.json()
+			const response = await inboxRequest(
+				reading ? { code: code.value } : form(),
+				{
+					signal: controller.signal,
+					bytes,
+					retry: () => {
+						notice.textContent = '连接不稳定，正在换一条线路重试…'
+					},
+				},
+			)
+			const data = response.data
 			if (!response.ok) {
 				notice.textContent = data.error || '暂时无法处理请求。'
 				return
@@ -466,16 +497,23 @@ import Layout from '../layouts/Layout.astro'
 				el('sent').focus()
 			}
 		} catch {
+			const reason = controller.signal.aborted
+				? '已停止等待。'
+				: '暂时无法连接提问箱。'
 			notice.textContent = local
-				? '无法连接本地提问箱，请确认 Hurvin Studio 正在运行。'
-				: '暂时无法连接提问箱，请稍后重试。'
+				? '请确认 Hurvin Studio 正在运行。'
+				: reading
+					? `${reason}请重新查询。`
+					: `${reason}内容已保留，可再次发送。`
 		} finally {
+			sending = undefined
 			setBusy(false)
 		}
 	}
 	write.onsubmit = submit
 	lookup.onsubmit = submit
 	window.addEventListener('pagehide', () => {
+		sending?.abort()
 		lookup.reset()
 		files.length = 0
 		showFiles()
@@ -917,6 +955,16 @@ import Layout from '../layouts/Layout.astro'
 		line-height: 1.65;
 		color: var(--quiet);
 		font-size: 14px;
+	}
+	.feedback {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+	}
+	.feedback #stop {
+		flex: none;
+		margin: 14px 0 0;
 	}
 	#notice:not(:empty) {
 		margin-top: 14px;

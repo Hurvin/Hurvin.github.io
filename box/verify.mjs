@@ -211,3 +211,47 @@ it('binds encrypted files to a receipt and removes them on deletion', async () =
 	assert.equal(objects.size, 0)
 	db.close()
 })
+
+it('recovers one receipt after a lost response, including racing media uploads', async () => {
+	const { request, admin, db, objects } = fixture()
+	const requestId = randomBytes(32).toString('hex')
+	const file = new Blob(
+		[new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 1, 2, 3])],
+		{ type: 'image/png' },
+	)
+	const send = () => {
+		const form = new FormData()
+		form.set('requestId', requestId)
+		form.set('message', 'hello')
+		form.set('media', file, 'upload.png')
+		return request('ask', form)
+	}
+	const [a, b] = await Promise.all([send(), send()])
+	assert.equal(a.status, 200)
+	assert.equal(b.code, a.code)
+	assert.equal((await send()).code, a.code)
+	assert.equal(objects.size, 1)
+	const list = await admin({ action: 'list' })
+	assert.equal(list.rows.length, 1)
+	assert.equal(list.rows[0].fileRef, undefined)
+	assert.equal(
+		(await request('lookup', { code: a.code, index: 0 })).status,
+		200,
+	)
+	assert.equal(
+		(await request('ask', { requestId: 'invalid', message: 'test' })).status,
+		400,
+	)
+	assert.notEqual(
+		(
+			await request('ask', {
+				requestId: randomBytes(32).toString('hex'),
+				message: 'hello',
+			})
+		).code,
+		a.code,
+	)
+	await admin({ action: 'delete', id: list.rows[0].id, answered: null })
+	assert.equal(objects.size, 0)
+	db.close()
+})

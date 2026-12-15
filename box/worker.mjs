@@ -46,7 +46,11 @@ export default {
 				headers['Access-Control-Allow-Origin'] = origin
 				headers['Access-Control-Allow-Methods'] = 'POST'
 				headers['Access-Control-Allow-Headers'] = 'Content-Type'
-				if (request.method === 'OPTIONS')
+				headers['Access-Control-Max-Age'] = '600'
+				if (
+					request.method === 'OPTIONS' ||
+					(op === 'ask' && request.method === 'HEAD')
+				)
 					return new Response(null, { status: 204, headers })
 			}
 			if (request.method !== 'POST') return fail(400, '请求无效')

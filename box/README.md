@@ -12,7 +12,7 @@
 
 ## 线上启用
 
-GitHub Pages 负责静态页面。线上收件、查询、回复和删除由单独的 Cloudflare Worker 和 D1 处理，附件加密后保存在私有 Workers KV 命名空间中，无需更改网站域名或 DNS。未配置线上地址时网站禁用提交和查询。以下操作会创建或更新云端资源，仅在准备上线时执行。
+GitHub Pages 负责静态页面。线上收件、查询、回复和删除由单独的 Cloudflare Worker 和 D1 处理，附件加密后保存在私有 Workers KV 命名空间中，仅为提问箱使用独立的子域名。主站和邮箱记录不受影响。以下操作会创建或更新云端资源，仅在准备上线时执行。
 
 1. 在 `box/` 中登录自己的 Cloudflare 账户，创建 D1 数据库和独立的 Workers KV 命名空间。若已创建，请直接使用已有数据库，不要覆盖原配置。
 
@@ -51,8 +51,27 @@ npx wrangler secret put ADMIN_TOKEN < ../.studio/inbox/remote-token
 npx wrangler secret put DATA_KEY < ../.studio/inbox/remote-data-key
 ```
 
-4. 把 Worker 的公开 HTTPS 地址填入 `config.mjs` 中的 `ASK_ORIGIN`，不含末尾斜杠或路径。重启 Studio，确认「线上」可以读取收件箱，再发布网站。访客接口只为 `https://hurvin.me` 和 `https://www.hurvin.me` 返回跨域许可。使用线上页面测试新建、查询及回复，确认后删除测试记录。发布网站不会自动部署 Worker。
+4. 访客和 Studio 通过 Cloudflare Pages 项目 `hurvin-ask` 连接提问箱。Pages 只将 `/ask`、`/lookup` 和 `/owner` 转发给服务绑定 `INBOX` 指向的 `hurvin-inbox` Worker。数据库、密钥和权限检查都由原 Worker 管理。修改网关后，在 `box/gateway/` 运行下面的部署命令。日常更新网站无需重新部署网关。
+
+```sh
+npx wrangler pages deploy ./site --project-name hurvin-ask --branch main
+```
+
+在 Cloudflare Pages 中先添加自定义域名 `ask.hurvin.me`，然后在 Namecheap 的 Advanced DNS 中将 `ask` 的 CNAME 指向 `hurvin-ask.pages.dev`。两条入口都应通过 HTTPS 测试。用下面的命令分别检查主域名与备用域名，期望返回 204。访客接口只允许来自 `https://hurvin.me` 和 `https://www.hurvin.me` 的跨域请求。
+
+```sh
+curl -I -H 'Origin: https://hurvin.me' https://ask.hurvin.me/ask
+curl -I -H 'Origin: https://hurvin.me' https://hurvin-ask.pages.dev/ask
+```
+
+在 `config.mjs` 中设置 `ASK_ORIGIN` 和 `ASK_BACKUP` 后重启 Studio，再构建并发布网站。网站、Worker 与 Pages 网关独立发布。保留旧 Worker 地址以兼容之前打开的网页。更换域名或撤销项目时先从客户端配置中移除对应地址。
 
 5. 日后在 Studio 的「线上」收件箱操作。回复和删除立即生效，不需要提交 Git 或重新发布。服务端按分钟使用加密密钥派生的网络地址摘要做限流，不把访客 IP 存入留言表。匿名仅表示无需署名，网络服务商仍会处理连接信息。消息在服务端解密，能管理 Worker 及其密钥的人应当可信。
 
 在项目根目录运行 `node --test box/verify.mjs` 可用内存数据库验证访客与管理员权限、凭码查询、加密附件、回复和限流。[Workers KV](https://developers.cloudflare.com/kv/concepts/how-kv-works/) 的写入在不同地区之间同步可能有延迟，刚提交后如果附件暂时不可用，请稍后重试。可查看 [KV 存储与请求限额](https://developers.cloudflare.com/kv/platform/limits/)。参见 [D1 使用说明](https://developers.cloudflare.com/d1/get-started/) 和 [Worker 私密变量](https://developers.cloudflare.com/workers/configuration/secrets/)。
+
+## 连接与重试
+
+页面在访客输入时先向子域名发起不带内容的 HEAD 请求。3 秒内连接成功时，优先使用子域名，备用入口为 Pages。未连接成功时优先走 Pages，备用入口为旧 Worker。Studio 也会探测入口，回复和删除不会自动重放。文字发送和查询每条线路最多等待 8 秒。连接失败或服务端返回 5xx 时，访客页会尝试另一个入口。附件上传先用 HEAD 探测连通性，再根据总大小调整超时。超过 1 MB 的附件上传超时后由用户手动重试。停止等待不会撤回已经送达的请求。
+
+每份草稿在当前页面持有一个随机发送标识。重试时沿用该标识，Worker 据此派生相同的查询码，D1 的唯一约束防止重复写入。修改文字、昵称或附件后生成新标识。刷新或离开页面时会清空草稿和标识。不要记录或公开发送标识、查询码或请求正文。
