@@ -51,10 +51,14 @@ npx wrangler secret put ADMIN_TOKEN < ../.studio/inbox/remote-token
 npx wrangler secret put DATA_KEY < ../.studio/inbox/remote-data-key
 ```
 
-4. 访客和 Studio 通过 Cloudflare Pages 项目 `hurvin-ask` 连接提问箱。Pages 只将 `/ask`、`/lookup` 和 `/owner` 转发给服务绑定 `INBOX` 指向的 `hurvin-inbox` Worker。数据库、密钥和权限检查都由原 Worker 管理。修改网关后，在 `box/gateway/` 运行下面的部署命令。日常更新网站无需重新部署网关。
+4. 访客和 Studio 通过 Cloudflare Pages 项目 `hurvin-ask` 连接提问箱。Pages 只将 `/ask`、`/lookup` 和 `/owner` 转发给服务绑定 `INBOX` 指向的 `hurvin-inbox` Worker。数据库、密钥和权限检查都由原 Worker 管理。修改网关后，在项目根目录构建独立页后部署，以下命令使用新的临时目录。日常更新网站无需重新部署网关。
 
 ```sh
-npx wrangler pages deploy ./site --project-name hurvin-ask --branch main
+CI=true BLOG_SITE_URL=https://hurvin.me pnpm run build
+mkdir -p .studio
+output=$(mktemp -d "$PWD/.studio/gateway-XXXXXX")
+node --input-type=module -e "import {buildGateway} from './box/gateway/build.mjs'; buildGateway(process.argv[1])" "$output"
+(cd "$output" && npx wrangler pages deploy site --project-name hurvin-ask --branch main)
 ```
 
 在 Cloudflare Pages 中先添加自定义域名 `ask.hurvin.me`，然后在 Namecheap 的 Advanced DNS 中将 `ask` 的 CNAME 指向 `hurvin-ask.pages.dev`。两条入口都应通过 HTTPS 测试。用下面的命令分别检查主域名与备用域名，期望返回 204。访客接口只允许来自 `https://hurvin.me` 和 `https://www.hurvin.me` 的跨域请求。
@@ -72,6 +76,10 @@ curl -I -H 'Origin: https://hurvin.me' https://hurvin-ask.pages.dev/ask
 
 ## 连接与重试
 
-页面在访客输入时先向子域名发起不带内容的 HEAD 请求。3 秒内连接成功时，优先使用子域名，备用入口为 Pages。未连接成功时优先走 Pages，备用入口为旧 Worker。Studio 也会探测入口，回复和删除不会自动重放。文字发送和查询每条线路最多等待 8 秒。连接失败或服务端返回 5xx 时，访客页会尝试另一个入口。附件上传先用 HEAD 探测连通性，再根据总大小调整超时。超过 1 MB 的附件上传超时后由用户手动重试。停止等待不会撤回已经送达的请求。
+主站输入时并行探测两个自定义域名。探测只决定优先级，失败不会排除任何入口。每次只向一个入口提交内容。连接中断或服务异常时依次尝试剩余入口。四个入口都失败后，下次提交重新探测。访客页的文字查询与发送每条线路最长等待 8 秒。超过 1 MB 的附件上传超时后由用户决定是否重发。停止等待不会撤回已经送达的请求。
+
+[独立提问页](https://ask.hurvin.me/) 与接口同源。它沿用正式构建的界面，部署在 hurvin-ask，仅打包提问页依赖。网关只对来自此独立页的同源访客 POST 使用主站访客策略。发布提问页界面或脚本后需同步更新此网关。
+
+备用接口由 hurvin-studio 的独立访客路由调用 [relay.mjs](./gateway/relay.mjs)，仅支持 /relay/ask 和 /relay/lookup，不接收登录凭据。文字提交和查询使用简单文本请求，在转发给原 Worker 时还原 JSON。调整备用路由后需同步部署 Studio。两个自定义域名、Pages 和旧 Worker 都依赖 Cloudflare。可运行 `node --test box/verify.mjs box/gateway/verify.mjs` 检查权限、回执与加密附件。
 
 每份草稿在当前页面持有一个随机发送标识。重试时沿用该标识，Worker 据此派生相同的查询码，D1 的唯一约束防止重复写入。修改文字、昵称或附件后生成新标识。刷新或离开页面时会清空草稿和标识。不要记录或公开发送标识、查询码或请求正文。

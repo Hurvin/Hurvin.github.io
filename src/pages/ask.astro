@@ -178,6 +178,7 @@ import Layout from '../layouts/Layout.astro'
 	import { copyText } from '../utils/clipboard'
 	import {
 		available,
+		direct,
 		inboxRequest,
 		local,
 		prepareInbox,
@@ -499,12 +500,22 @@ import Layout from '../layouts/Layout.astro'
 		} catch {
 			const reason = controller.signal.aborted
 				? '已停止等待。'
-				: '暂时无法连接提问箱。'
+				: !navigator.onLine
+					? '网络已断开，请联网后重试。'
+					: '连接中断，请切换 Wi-Fi 或移动网络后重试。'
 			notice.textContent = local
 				? '请确认 Hurvin Studio 正在运行。'
 				: reading
-					? `${reason}请重新查询。`
-					: `${reason}内容已保留，可再次发送。`
+					? reason
+					: `${reason}保留本页，不改内容直接重发不会重复留言。`
+			if (!local && !direct && !controller.signal.aborted && navigator.onLine) {
+				const link = document.createElement('a')
+				link.href = 'https://ask.hurvin.me/'
+				link.target = '_blank'
+				link.rel = 'noopener noreferrer'
+				link.textContent = '打开提问箱独立页'
+				notice.append(document.createElement('br'), link, '（不携带已填内容）')
+			}
 		} finally {
 			sending = undefined
 			setBusy(false)

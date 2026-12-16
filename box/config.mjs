@@ -1,9 +1,13 @@
-// Public HTTPS origins only. All three reach the same Worker and mailbox.
+// All visitor routes reach the same Worker. The Studio relay never handles /owner.
 export const ASK_ORIGIN = 'https://ask.hurvin.me'
 export const ASK_BACKUP = 'https://hurvin-ask.pages.dev'
+export const ASK_RELAY = 'https://studio.hurvin.me/relay'
 const legacy = 'https://hurvin-inbox.hurvin.workers.dev'
+export const visitorRoutes = ASK_ORIGIN
+	? [ASK_ORIGIN, ASK_RELAY, ASK_BACKUP, legacy].filter(Boolean)
+	: []
 
-// No message, receipt, cookie, or admin token is sent to probe connectivity.
+// Only for the local Studio's owner API. Never pass an admin token to /relay.
 export async function inboxRoutes() {
 	if (!ASK_ORIGIN || !ASK_BACKUP)
 		return [ASK_ORIGIN, ASK_BACKUP].filter(Boolean)
