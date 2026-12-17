@@ -2,55 +2,67 @@
 import { Image } from 'astro:assets'
 import { getCollection, render } from 'astro:content'
 import { MapPin } from 'lucide-astro'
+import ChristmasIcon from './events/ChristmasIcon.astro'
+import '../styles/folder-grid.css'
 
 const records = (
 	await getCollection('events', entry => !entry.data.draft)
 ).sort((a, b) => b.data.date.localeCompare(a.data.date))
+const christmas = records.find(record => record.id === 'black-cat-christmas')
 ---
 
+{
+	christmas && (
+		<div class="folder-grid">
+			<ChristmasIcon event={christmas} />
+		</div>
+	)
+}
 {records.length === 0 && <slot />}
 {
-	records.map(async record => {
-		const { Content } = await render(record)
-		const { date, location, photos, title } = record.data
-		return (
-			<article id={record.id}>
-				<header>
-					<time datetime={date}>{date.replaceAll('-', ' / ')}</time>
-					{location && (
-						<span>
-							<MapPin size={14} />
-							{location}
-						</span>
-					)}
-				</header>
-				<h2>{title}</h2>
-				<div class="prose">
-					<Content />
-				</div>
-				{photos.length > 0 && (
-					<div
-						class="strip"
-						tabindex="0"
-						role="group"
-						aria-label={`${title}的照片`}
-					>
-						{photos.map(photo => (
-							<figure>
-								<Image
-									src={photo.src}
-									alt={photo.alt}
-									width={1200}
-									format="webp"
-								/>
-								{photo.title && <figcaption>{photo.title}</figcaption>}
-							</figure>
-						))}
+	records
+		.filter(record => record !== christmas)
+		.map(async record => {
+			const { Content } = await render(record)
+			const { date, location, photos, title } = record.data
+			return (
+				<article class="article-shell" id={record.id}>
+					<header>
+						<time datetime={date}>{date.replaceAll('-', ' / ')}</time>
+						{location && (
+							<span>
+								<MapPin size={14} />
+								{location}
+							</span>
+						)}
+					</header>
+					<h2>{title}</h2>
+					<div class="prose">
+						<Content />
 					</div>
-				)}
-			</article>
-		)
-	})
+					{photos.length > 0 && (
+						<div
+							class="strip"
+							tabindex="0"
+							role="group"
+							aria-label={`${title}的照片`}
+						>
+							{photos.map(photo => (
+								<figure>
+									<Image
+										src={photo.src}
+										alt={photo.alt}
+										width={1200}
+										format="webp"
+									/>
+									{photo.title && <figcaption>{photo.title}</figcaption>}
+								</figure>
+							))}
+						</div>
+					)}
+				</article>
+			)
+		})
 }
 <style>
 	article {

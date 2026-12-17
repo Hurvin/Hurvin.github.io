@@ -1,0 +1,20 @@
+.folder-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 52px 32px;
+	margin-top: 60px;
+}
+@media (min-width: 601px) and (max-width: 800px) {
+	.folder-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 48px 26px;
+	}
+}
+@media (max-width: 600px) {
+	.folder-grid {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 52px;
+		max-width: 366px;
+		margin-inline: auto;
+	}
+}
